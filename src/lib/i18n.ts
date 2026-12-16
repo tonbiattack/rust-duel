@@ -161,6 +161,45 @@ export const strings: Dict = {
   themeDark: { ja: "ダーク", en: "Dark" },
   themeLight: { ja: "ライト", en: "Light" },
   themeSystem: { ja: "端末に合わせる", en: "System" },
+  questionCount: { ja: "{count} 問", en: "{count} questions" },
+  changeOptions: { ja: "出題条件を変更する（任意）", en: "Change the options (optional)" },
+  resetOptions: { ja: "条件をリセット", en: "Reset options" },
+  openHelp: { ja: "遊び方", en: "How to play" },
+  close: { ja: "閉じる", en: "Close" },
+  soundOn: { ja: "効果音: オン", en: "Sound: on" },
+  soundOff: { ja: "効果音: オフ", en: "Sound: off" },
+  displayAndSound: { ja: "表示と音", en: "Display & sound" },
+  rankLabel: { ja: "ランク", en: "Rank" },
+  rankS: { ja: "完璧！", en: "Flawless!" },
+  rankA: { ja: "あと一歩！", en: "Almost there!" },
+  rankB: { ja: "いい調子！", en: "Nice momentum!" },
+  rankC: { ja: "次はきっと！", en: "Next time for sure!" },
+  rankGoal: {
+    ja: "次のランク {rank} まで、あと {needed} 問正解",
+    en: "{needed} more correct for rank {rank}",
+  },
+  rankTop: { ja: "最高ランクに到達！", en: "Top rank reached!" },
+  helpTitle: { ja: "遊び方", en: "How to play" },
+  helpRuleTitle: { ja: "ルール", en: "The rules" },
+  helpRuleText: {
+    ja: "短い Rust コードを見て、コンパイルできるか・エラーの原因は何か・出力は何かを予想して答える。1 ラウンドは 10 問。答えると、その場で理由・直し方・rustc の診断を確認できる。",
+    en: "Read a short Rust snippet and predict whether it compiles, what the error is, or what it prints. A round is 10 questions. Each answer shows the reason, the fix, and the rustc diagnostic right away.",
+  },
+  helpControlsTitle: { ja: "操作", en: "Controls" },
+  helpControlsText: {
+    ja: "1〜9: 回答を選ぶ / Enter: 次の問題へ / Esc: やめる / ? または H: この説明を開く。ボタンを押しても同じことができる。",
+    en: "1–9: pick an answer / Enter: next question / Esc: quit / ? or H: open this help. Buttons do the same thing.",
+  },
+  helpExampleTitle: { ja: "例", en: "Example" },
+  helpExampleText: {
+    ja: "`String` を代入して元の変数を使うと、コンパイルエラーになる。「コンパイルできない」を選び、解説でムーブの理由を確認する。",
+    en: 'Assign a `String` and use the original variable: it fails to compile. Pick "Does not compile" and read why it moved.',
+  },
+  helpTipsTitle: { ja: "コツ", en: "Tips" },
+  helpTipsText: {
+    ja: "間違えた問題は「復習」からやり直せる。正解を 2 回続けると復習対象から外れる。進捗はこのブラウザに保存される。",
+    en: "Redo missed questions from Review. Two correct answers in a row remove them from review. Progress is saved in this browser.",
+  },
 };
 
 /** 対応言語。 */

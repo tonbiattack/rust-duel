@@ -121,18 +121,28 @@ describe("storage", () => {
 
 describe("parseSettings", () => {
   it("falls back to defaults for invalid values", () => {
-    expect(parseSettings(null)).toEqual({ language: "ja", theme: "system" });
+    expect(parseSettings(null)).toEqual({ language: "ja", theme: "system", sound: true });
     expect(
       parseSettings(
-        JSON.stringify({ version: STORAGE_SCHEMA_VERSION, language: "fr", theme: "neon" }),
+        JSON.stringify({
+          version: STORAGE_SCHEMA_VERSION,
+          language: "fr",
+          theme: "neon",
+          sound: "yes",
+        }),
       ),
-    ).toEqual({ language: "ja", theme: "system" });
+    ).toEqual({ language: "ja", theme: "system", sound: true });
   });
 
   it("accepts valid values", () => {
     const parsed = parseSettings(
-      JSON.stringify({ version: STORAGE_SCHEMA_VERSION, language: "en", theme: "dark" }),
+      JSON.stringify({
+        version: STORAGE_SCHEMA_VERSION,
+        language: "en",
+        theme: "dark",
+        sound: false,
+      }),
     );
-    expect(parsed).toEqual({ language: "en", theme: "dark" });
+    expect(parsed).toEqual({ language: "en", theme: "dark", sound: false });
   });
 });

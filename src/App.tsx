@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { HelpDialog } from "./components/HelpDialog";
 import { PlayScreen } from "./components/PlayScreen";
 import { ResultScreen } from "./components/ResultScreen";
 import { ReviewScreen } from "./components/ReviewScreen";
@@ -18,6 +19,7 @@ import {
   type QuestionFilter,
 } from "./lib/game";
 import { t, type UiLang } from "./lib/i18n";
+import { playFeedback } from "./lib/sound";
 import { allQuestions, categoryIndex, filterQuestions, getQuestionsByIds } from "./lib/questions";
 import {
   aggregateCategoryStats,
@@ -67,6 +69,7 @@ export function App(): React.JSX.Element {
   const [filter, setFilter] = useState<QuestionFilter>({ category: "all", difficulty: "all" });
   const [kind, setKind] = useState<QuestionKind | "all">("all");
   const [game, setGame] = useState<GameState | null>(null);
+  const [helpOpen, setHelpOpen] = useState(false);
   const questionStartedAt = useRef<number>(0);
 
   const lang = settings.language;
@@ -176,10 +179,13 @@ export function App(): React.JSX.Element {
         lastResult !== undefined
           ? recordAnswer(progress, question.id, lastResult.correct)
           : progress;
+      if (lastResult !== undefined && settings.sound) {
+        playFeedback(lastResult.correct ? "correct" : "wrong");
+      }
       persistProgress(nextProgress);
       setGame(answered);
     },
-    [game, progress, persistProgress],
+    [game, progress, persistProgress, settings.sound],
   );
 
   /** 回答後、次の問題へ進む（最後なら結果画面へ）。 */
@@ -258,6 +264,15 @@ export function App(): React.JSX.Element {
       if (event.altKey || event.ctrlKey || event.metaKey) {
         return;
       }
+      if (helpOpen) {
+        // ヘルプ表示中はダイアログ側が Esc を処理する。
+        return;
+      }
+      if (event.key === "?" || event.key === "h" || event.key === "H") {
+        event.preventDefault();
+        setHelpOpen(true);
+        return;
+      }
       if (screen === "play" && game !== null) {
         const question = currentQuestion(game);
         if (game.phase === "answering") {
@@ -280,7 +295,7 @@ export function App(): React.JSX.Element {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [screen, game, handleAnswer, handleNext, handleQuit]);
+  }, [screen, game, helpOpen, handleAnswer, handleNext, handleQuit]);
 
   return (
     <div className="app">
@@ -302,6 +317,10 @@ export function App(): React.JSX.Element {
               setFilter((current) => ({ ...current, difficulty }))
             }
             onKindChange={setKind}
+            onResetOptions={() => {
+              setFilter({ category: "all", difficulty: "all" });
+              setKind("all");
+            }}
             availableCount={filtered.length}
             onStart={handleStartRound}
             onOpenReview={() => setScreen("review")}
@@ -309,6 +328,12 @@ export function App(): React.JSX.Element {
             overallAccuracy={stats.accuracy}
             overallTotal={stats.total}
             overallCorrect={stats.correct}
+            theme={settings.theme}
+            onThemeChange={(theme) => updateSettings({ theme })}
+            sound={settings.sound}
+            onSoundToggle={() => updateSettings({ sound: !settings.sound })}
+            onOpenHelp={() => setHelpOpen(true)}
+            roundsPlayed={progress.rounds.length}
           />
         ) : null}
 
@@ -319,6 +344,7 @@ export function App(): React.JSX.Element {
             onAnswer={handleAnswer}
             onNext={handleNext}
             onQuit={handleQuit}
+            onOpenHelp={() => setHelpOpen(true)}
           />
         ) : null}
 
@@ -345,6 +371,8 @@ export function App(): React.JSX.Element {
             onBack={handleBackToTitle}
           />
         ) : null}
+
+        {helpOpen ? <HelpDialog lang={lang} onClose={() => setHelpOpen(false)} /> : null}
       </div>
     </div>
   );

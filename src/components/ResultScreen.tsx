@@ -1,6 +1,14 @@
 import { CATEGORY_LABELS, DIFFICULTY_LABELS, KIND_LABELS } from "../types/question";
 import { formatAccuracy, summarize, type GameState } from "../lib/game";
+import { nextRankGoal, rankForAccuracy, type Rank } from "../lib/rank";
 import { t, type UiLang } from "../lib/i18n";
+
+const RANK_PRAISE_KEYS = {
+  S: "rankS",
+  A: "rankA",
+  B: "rankB",
+  C: "rankC",
+} as const satisfies Record<Rank, string>;
 
 type ResultScreenProps = {
   state: GameState;
@@ -30,6 +38,8 @@ export function ResultScreen({
   const summary = summarize(state);
   const isReview = state.format === "review";
   const averageMs = averageAnswerMs(state);
+  const rank = rankForAccuracy(summary.accuracy);
+  const goal = nextRankGoal(summary.accuracy, summary.total, summary.correctCount);
 
   return (
     <div className="screen screen-result">
@@ -45,6 +55,16 @@ export function ResultScreen({
             correct: summary.correctCount,
             total: summary.total,
           })}
+        </p>
+        <div className={`rank-badge rank-${rank}`} data-testid="rank-badge">
+          <span className="rank-label">{t(lang, "rankLabel")}</span>
+          <strong className="rank-letter">{rank}</strong>
+          <span className="rank-praise">{t(lang, RANK_PRAISE_KEYS[rank])}</span>
+        </div>
+        <p className="rank-goal">
+          {goal === null
+            ? t(lang, "rankTop")
+            : t(lang, "rankGoal", { rank: goal.next, needed: goal.needed })}
         </p>
       </header>
 

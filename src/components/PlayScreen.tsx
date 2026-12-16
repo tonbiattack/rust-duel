@@ -22,6 +22,8 @@ type PlayScreenProps = {
   onAnswer: (choiceId: string) => void;
   onNext: () => void;
   onQuit: () => void;
+  /** 遊び方のヘルプを開く。 */
+  onOpenHelp: () => void;
 };
 
 /** 問題の選択肢を表示用に解決する。 */
@@ -72,6 +74,7 @@ export function PlayScreen({
   onAnswer,
   onNext,
   onQuit,
+  onOpenHelp,
 }: PlayScreenProps): React.JSX.Element {
   const [selectedLine, setSelectedLine] = useState<number | null>(null);
   const question = currentQuestion(state);
@@ -82,9 +85,15 @@ export function PlayScreen({
   const answerId = showExplanation ? getCorrectChoiceId(question) : null;
   const correctLabel = choices.find((choice) => choice.id === answerId)?.label;
   const prompt = promptTextFor(question, lang);
+  const feedbackClass =
+    showExplanation && result !== undefined
+      ? result.correct
+        ? " is-answer-correct"
+        : " is-answer-wrong"
+      : "";
 
   return (
-    <div className="screen screen-play">
+    <div className={`screen screen-play${feedbackClass}`}>
       <header className="play-head">
         <div className="play-meta">
           <span className="play-format">{formatLabel(state.format, lang)}</span>
@@ -101,6 +110,14 @@ export function PlayScreen({
           {state.questions.length}
         </div>
         <div className="play-controls">
+          <button
+            type="button"
+            className="button button-ghost button-small"
+            onClick={onOpenHelp}
+            data-testid="play-help"
+          >
+            {t(lang, "openHelp")}
+          </button>
           <button type="button" className="button button-ghost button-small" onClick={onQuit}>
             {t(lang, "quit")}
           </button>
@@ -108,6 +125,13 @@ export function PlayScreen({
       </header>
 
       <main className="play-main">
+        {showExplanation && result !== undefined ? (
+          <div
+            key={`${result.questionId}-${state.results.length}`}
+            className={`answer-burst ${result.correct ? "is-correct" : "is-wrong"}`}
+            aria-hidden="true"
+          />
+        ) : null}
         {prompt.length > 0 ? (
           <p className="question-prompt">
             <RichText text={prompt} />
@@ -121,6 +145,9 @@ export function PlayScreen({
           answerId={answerId}
           disabled={answered}
           onSelect={onAnswer}
+          groupLabel={t(lang, "answer")}
+          correctLabel={t(lang, "correct")}
+          wrongLabel={t(lang, "incorrect")}
         />
 
         {showExplanation && result !== undefined ? (

@@ -26,6 +26,8 @@ export type ThemePreference = "system" | "light" | "dark";
 export type Settings = {
   language: UiLang;
   theme: ThemePreference;
+  /** 回答時の効果音を鳴らすか。 */
+  sound: boolean;
 };
 
 /** 1 問分の学習記録。 */
@@ -79,7 +81,7 @@ export function createEmptyProgress(): Progress {
 
 /** 既定の設定。 */
 export function createDefaultSettings(): Settings {
-  return { language: normalizeUiLang(undefined), theme: "system" };
+  return { language: normalizeUiLang(undefined), theme: "system", sound: true };
 }
 
 /** localStorage が使えるか（プライベートモード等で例外になる環境がある）。 */
@@ -251,6 +253,7 @@ export function parseSettings(raw: string | null): Settings {
   return {
     language: normalizeUiLang(data.language),
     theme: theme === "light" || theme === "dark" || theme === "system" ? theme : defaults.theme,
+    sound: typeof data.sound === "boolean" ? data.sound : defaults.sound,
   };
 }
 

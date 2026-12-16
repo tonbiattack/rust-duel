@@ -287,6 +287,10 @@ kbd {
 
 .title-controls {
   margin-top: var(--space-2);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
 }
 
 .lang-switch {
@@ -374,6 +378,43 @@ kbd {
   margin-top: var(--space-2);
 }
 
+.setup-details {
+  margin-top: var(--space-2);
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-3);
+}
+
+.setup-details-summary {
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.setup-details[open] .setup-details-summary {
+  margin-bottom: var(--space-3);
+  color: var(--text);
+}
+
+.setup-details-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: var(--space-3);
+}
+
+.display-section {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.option-label {
+  align-self: center;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
 .progress-section,
 .how-to-play,
 .setup-section {
@@ -447,6 +488,69 @@ kbd {
   margin: 0;
   font-size: 17px;
   line-height: 1.6;
+}
+
+/* 回答直後の手応え。色は補助、明暗両方の背景で読めるように輪郭と文字を併用する。 */
+.screen-play.is-answer-correct .play-main {
+  animation: hit-nudge-correct 220ms ease-out;
+}
+
+.screen-play.is-answer-wrong .play-main {
+  animation: hit-nudge-wrong 260ms ease-out;
+}
+
+.answer-burst {
+  height: 3px;
+  margin: 0;
+  border-radius: 2px;
+  transform-origin: center;
+  animation: hit-burst 420ms ease-out forwards;
+}
+
+.answer-burst.is-correct {
+  background: linear-gradient(90deg, var(--correct), var(--accent));
+}
+
+.answer-burst.is-wrong {
+  background: linear-gradient(90deg, var(--wrong), var(--surface-2));
+}
+
+@keyframes hit-nudge-correct {
+  0% {
+    transform: translateY(4px);
+  }
+  40% {
+    transform: translateY(-2px);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+
+@keyframes hit-nudge-wrong {
+  0% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-4px);
+  }
+  55% {
+    transform: translateX(3px);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+
+@keyframes hit-burst {
+  0% {
+    opacity: 1;
+    transform: scaleX(0.2);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(1);
+  }
 }
 
 /* --- コードブロック --- */
@@ -884,6 +988,55 @@ kbd {
   color: var(--text-muted);
 }
 
+.rank-badge {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  align-self: flex-start;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--border);
+  border-left-width: 4px;
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.rank-badge.rank-S {
+  border-left-color: var(--accent);
+}
+
+.rank-badge.rank-A {
+  border-left-color: var(--correct);
+}
+
+.rank-badge.rank-B {
+  border-left-color: var(--text-muted);
+}
+
+.rank-badge.rank-C {
+  border-left-color: var(--wrong);
+}
+
+.rank-label {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.rank-letter {
+  font-family: var(--font-mono);
+  font-size: 28px;
+  line-height: 1;
+}
+
+.rank-praise {
+  font-size: 14px;
+}
+
+.rank-goal {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
 .result-stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1063,6 +1216,39 @@ kbd {
   gap: var(--space-4);
 }
 
+.modal-help {
+  max-width: 560px;
+  max-height: 85vh;
+  overflow-y: auto;
+}
+
+.modal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.modal-title {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.4;
+}
+
+.help-steps {
+  margin: 0;
+  padding-left: 1.4em;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.help-step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
 .modal p {
   margin: 0;
 }
@@ -1114,5 +1300,6 @@ kbd {
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
+    animation: none !important;
   }
 }

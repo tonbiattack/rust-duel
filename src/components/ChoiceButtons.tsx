@@ -14,6 +14,11 @@ type ChoiceButtonsProps = {
   /** 回答受付中か。 */
   disabled: boolean;
   onSelect: (choiceId: string) => void;
+  /** グループの読み上げラベル。 */
+  groupLabel?: string;
+  /** 正解・不正解バッジの文言。 */
+  correctLabel?: string;
+  wrongLabel?: string;
 };
 
 /**
@@ -29,6 +34,9 @@ export function ChoiceButtons({
   answerId,
   disabled,
   onSelect,
+  groupLabel = "回答を選ぶ",
+  correctLabel = "正解",
+  wrongLabel = "不正解",
 }: ChoiceButtonsProps): React.JSX.Element {
   const revealed = answerId !== null;
   const isCompact = choices.length > 2;
@@ -37,7 +45,7 @@ export function ChoiceButtons({
     <div
       className={`choices${isCompact ? " choices-compact" : ""}`}
       role="group"
-      aria-label="回答を選ぶ"
+      aria-label={groupLabel}
     >
       {choices.map((choice, index) => {
         const isSelected = selectedChoiceId === choice.id;
@@ -74,8 +82,8 @@ export function ChoiceButtons({
                 <code className="choice-code">{choice.code}</code>
               ) : null}
             </span>
-            {isAnswer ? <span className="choice-badge">正解</span> : null}
-            {isWrongPick ? <span className="choice-badge">不正解</span> : null}
+            {isAnswer ? <span className="choice-badge">{correctLabel}</span> : null}
+            {isWrongPick ? <span className="choice-badge">{wrongLabel}</span> : null}
           </button>
         );
       })}

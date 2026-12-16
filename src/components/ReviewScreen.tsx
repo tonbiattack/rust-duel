@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { CATEGORY_LABELS, DIFFICULTY_LABELS } from "../types/question";
 import { t, type UiLang } from "../lib/i18n";
 import type { CategoryStats, Progress, RoundRecord } from "../lib/storage";
@@ -32,6 +32,22 @@ export function ReviewScreen({
   onBack,
 }: ReviewScreenProps): React.JSX.Element {
   const [confirming, setConfirming] = useState(false);
+  const confirmTitleId = useId();
+
+  useEffect(() => {
+    if (!confirming) {
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        setConfirming(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [confirming]);
 
   return (
     <div className="screen screen-review">
@@ -141,14 +157,17 @@ export function ReviewScreen({
       </div>
 
       {confirming ? (
-        <div className="modal-backdrop" role="presentation">
-          <div
-            className="modal"
-            role="dialog"
-            aria-modal="true"
-            aria-label={t(lang, "clearProgressConfirm")}
-          >
-            <p>{t(lang, "clearProgressConfirm")}</p>
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              setConfirming(false);
+            }
+          }}
+        >
+          <div className="modal" role="dialog" aria-modal="true" aria-labelledby={confirmTitleId}>
+            <p id={confirmTitleId}>{t(lang, "clearProgressConfirm")}</p>
             <div className="modal-actions">
               <button
                 type="button"

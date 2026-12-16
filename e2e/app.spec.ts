@@ -68,4 +68,59 @@ test.describe("Rust Duel", () => {
     await page.locator(".choice").first().click();
     await expect(page.locator(".explanation")).toBeVisible();
   });
+
+  test("help opens without getting in the way of starting", async ({ page }) => {
+    await page.goto(BASE);
+
+    // 既定の条件のまま、1 クリックで開始できる。
+    await expect(page.getByTestId("start-round")).toBeEnabled();
+    // 条件変更は畳まれていて、開始の邪魔をしない。
+    await expect(page.locator(".setup-details")).not.toHaveAttribute("open", "");
+
+    await page.getByTestId("open-help").click();
+    await expect(page.getByRole("dialog", { name: "遊び方" })).toBeVisible();
+
+    // ヘルプは Esc で即座に閉じ、元のタイトル画面に戻る。
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "遊び方" })).toHaveCount(0);
+    await expect(page.getByTestId("start-round")).toBeEnabled();
+
+    // 条件を変更しても、ここから条件をリセットできる。
+    await page.locator(".setup-details-summary").click();
+    await page.getByRole("button", { name: "上級", exact: true }).click();
+    await page.getByTestId("reset-options").click();
+    await expect(page.getByRole("button", { name: "すべて", exact: true }).first()).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  test("results show a rank and the next goal", async ({ page }) => {
+    await page.goto(BASE);
+    await page.getByTestId("start-round").click();
+
+    for (let i = 0; i < 10; i += 1) {
+      await page.locator(".choice").first().click();
+      await page.locator(".explanation-actions button").click();
+    }
+
+    await expect(page.locator(".rank-badge")).toBeVisible();
+    await expect(page.locator(".rank-letter")).toContainText(/[SABC]/);
+    await expect(page.locator(".rank-goal")).toContainText(/ランク|最高ランク/);
+  });
+
+  test("play help opens over the round and keeps progress", async ({ page }) => {
+    await page.goto(BASE);
+    await page.getByTestId("start-round").click();
+    await page.locator(".choice").first().click();
+
+    await page.getByTestId("play-help").click();
+    await expect(page.getByRole("dialog", { name: "遊び方" })).toBeVisible();
+    await page.getByTestId("close-help").click();
+
+    // 問題を解いた状態のまま、次の問題へ進める。
+    await expect(page.locator(".explanation")).toBeVisible();
+    await page.locator(".explanation-actions button").click();
+    await expect(page.locator(".play-progress")).toContainText("2");
+  });
 });
