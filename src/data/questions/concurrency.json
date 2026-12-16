@@ -1,0 +1,241 @@
+[
+  {
+    "id": "concurrency-thread-spawn-basic",
+    "category": "concurrency",
+    "difficulty": "beginner",
+    "kind": "compile",
+    "code": "use std::thread;\n\nfn main() {\n    let handle = thread::spawn(|| {\n        let x = 1 + 2;\n        x\n    });\n    let result = handle.join().unwrap();\n    println!(\"{result}\");\n}",
+    "compiles": true,
+    "errorCode": null,
+    "explanation": {
+      "ja": "`thread::spawn` は新しいスレッドでクロージャを実行し、`JoinHandle<T>` を返す。`join()` はスレッドの終了を待って、クロージャの戻り値を `Ok(3)` として返す。ここでは出力順の競合がなく決定的。",
+      "en": "`thread::spawn` runs the closure on a new thread and returns a `JoinHandle<T>`. `join()` waits for the thread to finish and returns the closure's result as `Ok(3)`. There is no output ordering race here."
+    },
+    "why": {
+      "ja": "スレッドの戻り値を `join()` 経由で受け取ることで、データ競合を避けて結果を安全にまとめられる。`join()` は `Result<T, Box<dyn Any + Send>>` を返す。",
+      "en": "Receiving the thread's result through `join()` aggregates the work safely without data races. `join()` returns `Result<T, Box<dyn Any + Send>>`."
+    },
+    "pitfall": {
+      "ja": "`join()` を呼ばないと、プログラム終了時にスレッドが完了する保証はない。また、クロージャが外部の値を借用すると `'static` を要求されてエラーになる。",
+      "en": "If you never call `join()`, the thread is not guaranteed to complete before the program exits. Also, borrowing outer values in the closure requires `'static` and can fail to compile."
+    },
+    "references": [
+      {
+        "label": "The Rust Book: Using Threads to Run Code Simultaneously",
+        "url": "https://doc.rust-lang.org/book/ch16-01-threads.html"
+      },
+      {
+        "label": "thread::spawn",
+        "url": "https://doc.rust-lang.org/std/thread/fn.spawn.html"
+      }
+    ]
+  },
+  {
+    "id": "concurrency-rc-not-send",
+    "category": "concurrency",
+    "difficulty": "intermediate",
+    "kind": "error-cause",
+    "code": "use std::rc::Rc;\nuse std::thread;\n\nfn main() {\n    let data = Rc::new(String::from(\"shared\"));\n    let handle = thread::spawn(move || {\n        println!(\"{}\", *data);\n    });\n    handle.join().unwrap();\n}",
+    "compiles": false,
+    "errorCode": "E0277",
+    "choices": [
+      {
+        "id": "rc-not-send",
+        "label": {
+          "ja": "`Rc<String>` は `Send` ではないのでスレッドに渡せない",
+          "en": "`Rc<String>` is not `Send`, so it cannot be moved to another thread"
+        }
+      },
+      {
+        "id": "string-borrow",
+        "label": {
+          "ja": "`String` は `'static` ではない",
+          "en": "`String` is not `'static`"
+        }
+      },
+      {
+        "id": "join-unreachable",
+        "label": {
+          "ja": "`handle.join()` 呼び出しに到達できない",
+          "en": "The `handle.join()` call is unreachable"
+        }
+      }
+    ],
+    "answer": "rc-not-send",
+    "explanation": {
+      "ja": "`Rc<String>` の参照カウントは非原子的に更新されるため `Send` を実装しない。`move` クロージャで `data` をスレッドへ移そうとすると、`Send` を満たさないとして E0277 になる。",
+      "en": "`Rc<String>` updates its reference count non-atomically and therefore does not implement `Send`. Moving `data` into the thread with a `move` closure fails the `Send` bound with E0277."
+    },
+    "why": {
+      "ja": "マルチスレッドで共有するなら、参照カウントが原子的な `Arc` を使う。`Arc<String>` なら `Send` を満たす。",
+      "en": "For multi-threaded sharing, use `Arc`, whose reference count is atomic. `Arc<String>` satisfies `Send`."
+    },
+    "pitfall": {
+      "ja": "`Rc` はシングルスレッド用で、`Arc` はマルチスレッド用。`Arc` にしても `RefCell` を中に入れると `Send`/`Sync` を満たさない。",
+      "en": "`Rc` is for single threads and `Arc` for multiple threads. Even with `Arc`, wrapping a `RefCell` breaks `Send`/`Sync`."
+    },
+    "references": [
+      {
+        "label": "The Rust Book: Rc<T>, the Reference Counted Smart Pointer",
+        "url": "https://doc.rust-lang.org/book/ch15-04-rc.html"
+      },
+      {
+        "label": "Rust Error E0277",
+        "url": "https://doc.rust-lang.org/error_codes/E0277.html"
+      }
+    ],
+    "diagnostic": {
+      "code": "E0277",
+      "message": "`Rc<String>` cannot be sent between threads safely"
+    }
+  },
+  {
+    "id": "concurrency-move-closure-capture",
+    "category": "concurrency",
+    "difficulty": "intermediate",
+    "kind": "error-cause",
+    "code": "use std::thread;\n\nfn main() {\n    let msg = String::from(\"hi\");\n    let handle = thread::spawn(|| {\n        println!(\"{msg}\");\n    });\n    handle.join().unwrap();\n}",
+    "compiles": false,
+    "errorCode": "E0373",
+    "choices": [
+      {
+        "id": "need-move-closure",
+        "label": {
+          "ja": "クロージャが `msg` を借用しており、`move` を付けて所有権を渡す必要がある",
+          "en": "The closure borrows `msg`; adding `move` is required to transfer ownership"
+        }
+      },
+      {
+        "id": "string-not-send",
+        "label": {
+          "ja": "`String` は `Send` ではない",
+          "en": "`String` is not `Send`"
+        }
+      },
+      {
+        "id": "println-not-sync",
+        "label": {
+          "ja": "`println!` は `Sync` ではない",
+          "en": "`println!` is not `Sync`"
+        }
+      }
+    ],
+    "answer": "need-move-closure",
+    "explanation": {
+      "ja": "`thread::spawn` は `'static` なクロージャを要求する。`|| { println!(\"{msg}\"); }` は `msg` を参照で借用するため、`main` のローカル変数の寿命に依存してしまい、`'static` を満たさない。",
+      "en": "`thread::spawn` requires a `'static` closure. The closure `|| { println!(\"{msg}\"); }` captures `msg` by reference, tying its lifetime to `main`'s local and failing the `'static` bound."
+    },
+    "why": {
+      "ja": "`move` を付けると `msg` の所有権がクロージャに移り、`'static` として扱える。`String` は `Send` なのでスレッドへ渡せる。",
+      "en": "Adding `move` transfers ownership of `msg` into the closure so it can be `'static`. `String` is `Send`, so it can be passed to the thread."
+    },
+    "pitfall": {
+      "ja": "参照を渡し続けたい場合は `thread::scope` を使えば、ローカル変数の借用をスレッドに渡せる。",
+      "en": "If you really want to share a borrow, `thread::scope` allows threads to borrow local variables."
+    },
+    "references": [
+      {
+        "label": "The Rust Book: Using Threads to Run Code Simultaneously",
+        "url": "https://doc.rust-lang.org/book/ch16-01-threads.html"
+      },
+      {
+        "label": "Rust Error E0373",
+        "url": "https://doc.rust-lang.org/error_codes/E0373.html"
+      }
+    ],
+    "diagnostic": {
+      "code": "E0373",
+      "message": "closure may outlive the current function, but it borrows `msg`, which is owned by the current function"
+    }
+  },
+  {
+    "id": "concurrency-arc-mutex-counter",
+    "category": "concurrency",
+    "difficulty": "intermediate",
+    "kind": "compile",
+    "code": "use std::sync::{Arc, Mutex};\nuse std::thread;\n\nfn main() {\n    let counter = Arc::new(Mutex::new(0i32));\n    let c = Arc::clone(&counter);\n    let handle = thread::spawn(move || {\n        let mut num = c.lock().unwrap();\n        *num += 1;\n    });\n    handle.join().unwrap();\n    println!(\"{}\", *counter.lock().unwrap());\n}",
+    "compiles": true,
+    "errorCode": null,
+    "explanation": {
+      "ja": "`Arc` はスレッド間で所有権を共有する参照カウント付きポインタ、`Mutex` はロック付きの可変アクセスを提供する。`Arc::clone(&counter)` で複製した `Arc` を `move` クロージャに渡し、別スレッドでロックを取って `0` を `1` に増やしてから `join` で完了を待つ。",
+      "en": "`Arc` is a reference-counted pointer for shared ownership across threads, and `Mutex` provides locked mutable access. The `Arc::clone` handle is moved into the thread, which locks the mutex and increments `0` to `1`; `join` then waits for completion."
+    },
+    "why": {
+      "ja": "`Arc<Mutex<i32>>` は `Send` かつ `Sync` なのでスレッド間で安全に共有できる。`Mutex` が可変アクセスを直列化し、`Arc` が共有所有権とライフタイムを管理する。",
+      "en": "`Arc<Mutex<i32>>` is both `Send` and `Sync`, so it can be shared safely across threads. `Mutex` serializes mutation and `Arc` manages shared ownership and lifetime."
+    },
+    "pitfall": {
+      "ja": "`lock()` のガードを保持したままスコープを抜けると、ロックは自動的に解放される。2つのスレッドが同じ `Mutex` を逆順にロックするとデッドロックになり得る。",
+      "en": "The lock guard releases the mutex when it goes out of scope. If threads acquire multiple mutexes in opposite orders, a deadlock can occur."
+    },
+    "references": [
+      {
+        "label": "The Rust Book: Shared-State Concurrency",
+        "url": "https://doc.rust-lang.org/book/ch16-03-shared-state.html"
+      },
+      {
+        "label": "Arc in std::sync",
+        "url": "https://doc.rust-lang.org/std/sync/struct.Arc.html"
+      }
+    ]
+  },
+  {
+    "id": "concurrency-mutex-guard-move",
+    "category": "concurrency",
+    "difficulty": "advanced",
+    "kind": "error-cause",
+    "code": "use std::sync::Mutex;\n\nfn take(m: &Mutex<String>) -> String {\n    let guard = m.lock().unwrap();\n    *guard\n}\n\nfn main() {\n    let m = Mutex::new(String::from(\"data\"));\n    println!(\"{}\", take(&m));\n}",
+    "compiles": false,
+    "errorCode": "E0507",
+    "choices": [
+      {
+        "id": "move-out-guard",
+        "label": {
+          "ja": "`MutexGuard` の参照から `String` をムーブできない",
+          "en": "A `String` cannot be moved out of the `MutexGuard` reference"
+        }
+      },
+      {
+        "id": "mutex-not-sync",
+        "label": {
+          "ja": "`Mutex<String>` は `Sync` ではない",
+          "en": "`Mutex<String>` is not `Sync`"
+        }
+      },
+      {
+        "id": "lock-without-arc",
+        "label": {
+          "ja": "`Arc` を使わずにロックしている",
+          "en": "The lock is taken without using `Arc`"
+        }
+      }
+    ],
+    "answer": "move-out-guard",
+    "explanation": {
+      "ja": "`m.lock().unwrap()` は `MutexGuard<String>` を返す。`*guard` で `String` を所有権ごと取り出そうとしているが、`guard` は参照の一種なので `String` をムーブできない。",
+      "en": "`m.lock().unwrap()` returns a `MutexGuard<String>`. The expression `*guard` tries to move the `String` out by value, but the guard is a kind of reference, so moving is disallowed."
+    },
+    "why": {
+      "ja": "値を返したいなら `guard.clone()` で複製するか、`String` の代わりに `i32` のような `Copy` 型を格納する。`*guard` がコピーで済むならムーブは発生しない。",
+      "en": "To return a value, clone it with `guard.clone()`, or store a `Copy` type such as `i32` instead of `String`. If `*guard` is a copy, no move occurs."
+    },
+    "pitfall": {
+      "ja": "`MutexGuard` を通して中身をムーブできない。`mem::take` や `mem::replace` を使えばムーブせずに値だけ入れ替えられる。",
+      "en": "You cannot move the contents out through a `MutexGuard`. Use `mem::take` or `mem::replace` to swap the value without moving it."
+    },
+    "references": [
+      {
+        "label": "Rust Error E0507",
+        "url": "https://doc.rust-lang.org/error_codes/E0507.html"
+      },
+      {
+        "label": "The Rust Book: Shared-State Concurrency",
+        "url": "https://doc.rust-lang.org/book/ch16-03-shared-state.html"
+      }
+    ],
+    "diagnostic": {
+      "code": "E0507",
+      "message": "cannot move out of dereference of `std::sync::MutexGuard<'_, String>`"
+    }
+  }
+]

@@ -1,0 +1,205 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tonbiattack.github.io/rust-duel/question.schema.json",
+  "title": "Rust Duel question",
+  "description": "1 問分の Rust クイズデータ。問題ごとに独立して rustc で検証できる完全なプログラム（または crateType: lib のライブラリ）を保持する。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "category",
+    "difficulty",
+    "kind",
+    "code",
+    "compiles",
+    "errorCode",
+    "explanation",
+    "why",
+    "pitfall",
+    "references"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)+$",
+      "description": "一意な kebab-case ID"
+    },
+    "category": {
+      "enum": [
+        "ownership",
+        "borrow",
+        "lifetime",
+        "types",
+        "traits",
+        "patterns",
+        "option-result",
+        "smart-pointer",
+        "concurrency",
+        "async"
+      ]
+    },
+    "difficulty": { "enum": ["beginner", "intermediate", "advanced"] },
+    "kind": { "enum": ["compile", "error-cause", "fix-choice", "output"] },
+    "crateType": { "enum": ["bin", "lib"], "default": "bin" },
+    "code": { "type": "string", "minLength": 10 },
+    "compiles": { "type": "boolean" },
+    "errorCode": {
+      "type": ["string", "null"],
+      "pattern": "^E[0-9]{4}$",
+      "description": "非コンパイル時の主要エラーコード（rustc の error[EXXXX]）。コンパイル成功時は null"
+    },
+    "diagnostic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message"],
+      "description": "rustc が出力する主要診断の要旨。verify-questions.mjs --update-diagnostics で生成・検証する。",
+      "properties": {
+        "code": { "type": "string", "pattern": "^E[0-9]{4}$" },
+        "message": { "type": "string", "minLength": 1 }
+      }
+    },
+    "expectedOutput": {
+      "type": "string",
+      "description": "kind: output のときに標準出力へ出る期待文字列"
+    },
+    "prompt": { "$ref": "#/$defs/localized" },
+    "choices": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "label"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+          "label": { "$ref": "#/$defs/localized" },
+          "code": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "answer": {
+      "type": "string",
+      "description": "正解の選択肢 ID（kind が compile 以外で必須）"
+    },
+    "explanation": { "$ref": "#/$defs/localized" },
+    "why": { "$ref": "#/$defs/localized" },
+    "fix": {
+      "type": "string",
+      "description": "コンパイルが通るように直したコード（修正が必要な問題のみ。空文字は修正なし）"
+    },
+    "pitfall": { "$ref": "#/$defs/localized" },
+    "references": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label", "url"],
+        "properties": {
+          "label": { "type": "string", "minLength": 1 },
+          "url": {
+            "type": "string",
+            "pattern": "^https://doc\\.rust-lang\\.org/.+"
+          }
+        }
+      }
+    },
+    "diagram": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "steps"],
+      "properties": {
+        "title": { "$ref": "#/$defs/localized" },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["line", "states", "note"],
+            "properties": {
+              "line": { "type": "integer", "minimum": 1 },
+              "states": {
+                "type": "object",
+                "minProperties": 1,
+                "additionalProperties": {
+                  "enum": ["alive", "moved", "borrowed", "borrowed_mut", "dropped", "uninit"]
+                }
+              },
+              "note": { "$ref": "#/$defs/localized" }
+            }
+          }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "kind": { "const": "compile" } } },
+      "then": {
+        "not": { "required": ["choices"] },
+        "not": { "required": ["answer"] }
+      }
+    },
+    {
+      "if": {
+        "properties": { "kind": { "enum": ["error-cause", "fix-choice", "output"] } }
+      },
+      "then": { "required": ["choices", "answer"] }
+    },
+    {
+      "if": { "properties": { "kind": { "const": "output" } } },
+      "then": {
+        "required": ["expectedOutput"],
+        "properties": {
+          "compiles": { "const": true },
+          "errorCode": { "type": "null" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "kind": { "const": "fix-choice" } } },
+      "then": {
+        "properties": {
+          "choices": {
+            "items": { "required": ["code"] }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "kind": { "enum": ["error-cause", "fix-choice"] } } },
+      "then": {
+        "properties": {
+          "compiles": { "const": false },
+          "errorCode": { "type": "string" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "compiles": { "const": true } } },
+      "then": {
+        "properties": { "errorCode": { "type": "null" } },
+        "not": { "required": ["fix", "diagnostic"] }
+      }
+    },
+    {
+      "if": { "properties": { "compiles": { "const": false } } },
+      "then": {
+        "required": ["errorCode"],
+        "properties": { "errorCode": { "type": "string" } }
+      }
+    }
+  ],
+  "$defs": {
+    "localized": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ja", "en"],
+      "properties": {
+        "ja": { "type": "string", "minLength": 1 },
+        "en": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

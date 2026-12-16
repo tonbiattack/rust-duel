@@ -1,0 +1,416 @@
+[
+  {
+    "id": "traits-default-method-output",
+    "category": "traits",
+    "difficulty": "beginner",
+    "kind": "output",
+    "code": "trait Greet {\n    fn greet(&self) -> String {\n        String::from(\"Hello\")\n    }\n}\n\nstruct Robot;\nstruct Human;\n\nimpl Greet for Robot {\n    fn greet(&self) -> String {\n        String::from(\"Beep\")\n    }\n}\n\nimpl Greet for Human {}\n\nfn main() {\n    println!(\"{} {}\", Robot.greet(), Human.greet());\n}",
+    "compiles": true,
+    "errorCode": null,
+    "expectedOutput": "Beep Hello\n",
+    "choices": [
+      {
+        "id": "out-beep-hello",
+        "label": {
+          "ja": "Beep Hello",
+          "en": "Beep Hello"
+        }
+      },
+      {
+        "id": "out-hello-beep",
+        "label": {
+          "ja": "Hello Beep",
+          "en": "Hello Beep"
+        }
+      },
+      {
+        "id": "out-hello-hello",
+        "label": {
+          "ja": "Hello Hello",
+          "en": "Hello Hello"
+        }
+      }
+    ],
+    "answer": "out-beep-hello",
+    "explanation": {
+      "ja": "`Robot` はトレイトのデフォルトメソッドを上書きして `Beep` を返し、`Human` は空の `impl` なのでデフォルトの `Hello` を使う。`println!` は `Beep Hello` と出力する。",
+      "en": "`Robot` overrides the trait's default method to return `Beep`, while `Human` has an empty `impl` and uses the default `Hello`. `println!` outputs `Beep Hello`."
+    },
+    "why": {
+      "ja": "デフォルトメソッドは `impl` で再度書かない限り使われ、書けばその実装が優先される。",
+      "en": "A default method is used unless the `impl` overrides it; an override takes precedence."
+    },
+    "pitfall": {
+      "ja": "`impl Greet for Human {}` を忘れると `Human` は `Greet` を実装せずコンパイルできない。空の impl でも実装になる。",
+      "en": "Forgetting `impl Greet for Human {}` leaves `Human` not implementing `Greet`; an empty impl still counts as an implementation."
+    },
+    "references": [
+      {
+        "label": "The Rust Book: Defining Shared Behavior with Traits",
+        "url": "https://doc.rust-lang.org/book/ch10-02-traits.html"
+      },
+      {
+        "label": "The Rust Reference: Traits",
+        "url": "https://doc.rust-lang.org/reference/items/traits.html"
+      }
+    ]
+  },
+  {
+    "id": "traits-iterator-missing-next",
+    "category": "traits",
+    "difficulty": "beginner",
+    "kind": "error-cause",
+    "code": "struct Countdown {\n    next: u32,\n}\n\nimpl Iterator for Countdown {\n    type Item = u32;\n}\n\nfn main() {\n    let c = Countdown { next: 3 };\n    println!(\"{}\", c.next);\n}",
+    "compiles": false,
+    "errorCode": "E0046",
+    "choices": [
+      {
+        "id": "missing-next-method",
+        "label": {
+          "ja": "`Iterator` の必須メソッド `next` を実装していない",
+          "en": "The required `Iterator` method `next` is not implemented"
+        }
+      },
+      {
+        "id": "wrong-item-type",
+        "label": {
+          "ja": "`type Item = u32` の型が間違っている",
+          "en": "The type `type Item = u32` is wrong"
+        }
+      },
+      {
+        "id": "missing-field",
+        "label": {
+          "ja": "`Countdown` にフィールドが足りない",
+          "en": "`Countdown` is missing a field"
+        }
+      }
+    ],
+    "answer": "missing-next-method",
+    "explanation": {
+      "ja": "`Iterator` は関連型 `Item` に加えて必須メソッド `next(&mut self) -> Option<Self::Item>` を持つ。`Countdown` の impl は `Item` だけを定義し `next` を書いていないので E0046（not all trait items implemented, missing: `next`）になる。",
+      "en": "`Iterator` requires the associated type `Item` and the required method `next(&mut self) -> Option<Self::Item>`. The impl for `Countdown` defines only `Item` and omits `next`, producing E0046 (not all trait items implemented, missing: `next`)."
+    },
+    "why": {
+      "ja": "`next` はトレイト側にデフォルト実装がない必須項目なので、実装側で必ず定義する。`type Item` は要素型の指定であり、`next` の実装の代わりにはならない。",
+      "en": "`next` has no default implementation in the trait, so the implementation must define it. `type Item` only specifies the element type and does not replace the `next` implementation."
+    },
+    "pitfall": {
+      "ja": "`impl Iterator` を書いただけでは動くイテレータにならない。`next` の中でカウンタを進めて `Some`/`None` を返す必要がある。",
+      "en": "Writing `impl Iterator` alone does not make a working iterator. The `next` method must advance the state and return `Some` or `None`."
+    },
+    "references": [
+      {
+        "label": "Rust Error E0046",
+        "url": "https://doc.rust-lang.org/error_codes/E0046.html"
+      },
+      {
+        "label": "Iterator trait",
+        "url": "https://doc.rust-lang.org/std/iter/trait.Iterator.html"
+      }
+    ],
+    "diagnostic": {
+      "code": "E0046",
+      "message": "not all trait items implemented, missing: `next`"
+    }
+  },
+  {
+    "id": "traits-display-missing-impl",
+    "category": "traits",
+    "difficulty": "beginner",
+    "kind": "compile",
+    "code": "struct Point {\n    x: i32,\n    y: i32,\n}\n\nfn main() {\n    let p = Point { x: 1, y: 2 };\n    println!(\"{} {}\", p.x, p.y);\n    println!(\"{p}\");\n}",
+    "compiles": false,
+    "errorCode": "E0277",
+    "explanation": {
+      "ja": "`println!(\"{p}\")` の `{}` は `std::fmt::Display` を使うが、`Point` は `Display` を実装していないため E0277 になる。",
+      "en": "`{}` in `println!(\"{p}\")` uses `std::fmt::Display`, but `Point` does not implement `Display`, so E0277 is reported."
+    },
+    "why": {
+      "ja": "`Display` を手動で実装するか、`#[derive(Debug)]` を付けて `{:?}` で出力する。`Display` は derive できない。",
+      "en": "Implement `Display` manually, or add `#[derive(Debug)]` and print with `{:?}`. `Display` cannot be derived."
+    },
+    "pitfall": {
+      "ja": "`Debug` を derive していない型に `{:?}` を使っても、同じく E0277 になる。`Display` と `Debug` は別のトレイト。",
+      "en": "Using `{:?}` on a type without `Debug` derived also produces E0277; `Display` and `Debug` are separate traits."
+    },
+    "references": [
+      {
+        "label": "Rust Error E0277",
+        "url": "https://doc.rust-lang.org/error_codes/E0277.html"
+      },
+      {
+        "label": "Display trait",
+        "url": "https://doc.rust-lang.org/std/fmt/trait.Display.html"
+      }
+    ],
+    "diagnostic": {
+      "code": "E0277",
+      "message": "`Point` doesn't implement `std::fmt::Display`"
+    }
+  },
+  {
+    "id": "traits-generic-bound-missing",
+    "category": "traits",
+    "difficulty": "intermediate",
+    "kind": "compile",
+    "code": "fn show<T>(value: T) {\n    println!(\"{}\", value);\n}\n\nfn main() {\n    show(42);\n}",
+    "compiles": false,
+    "errorCode": "E0277",
+    "explanation": {
+      "ja": "`show<T>` は `T` に何のトレイト境界も付けていない。`println!(\"{}\", value)` は `T: Display` を要求するため E0277 になる。呼び出し側で `42` が `Display` を実装していても関係ない。",
+      "en": "`show<T>` places no trait bound on `T`. `println!(\"{}\", value)` requires `T: Display`, producing E0277. It does not matter that the caller passes `42`, which implements `Display`."
+    },
+    "why": {
+      "ja": "関数本体は具体的な型ではなく `T` に対して型検査されるため、`fn show<T: std::fmt::Display>(value: T)` か `fn show(value: impl std::fmt::Display)` のように境界を宣言する。",
+      "en": "The function body is type-checked for `T`, not a concrete type, so declare the bound as in `fn show<T: std::fmt::Display>(value: T)` or `fn show(value: impl std::fmt::Display)`."
+    },
+    "pitfall": {
+      "ja": "具体的な引数の型が条件を満たしていても、ジェネリック関数のシグネチャに境界がなければコンパイルは通らない。",
+      "en": "Even if the concrete argument satisfies the requirement, the generic function does not compile without the bound in its signature."
+    },
+    "references": [
+      {
+        "label": "Rust Error E0277",
+        "url": "https://doc.rust-lang.org/error_codes/E0277.html"
+      },
+      {
+        "label": "The Rust Book: Defining Shared Behavior with Traits",
+        "url": "https://doc.rust-lang.org/book/ch10-02-traits.html"
+      }
+    ],
+    "diagnostic": {
+      "code": "E0277",
+      "message": "`T` doesn't implement `std::fmt::Display`"
+    }
+  },
+  {
+    "id": "traits-supertrait-method",
+    "category": "traits",
+    "difficulty": "intermediate",
+    "kind": "compile",
+    "code": "trait Shape {\n    fn area(&self) -> f64;\n}\n\ntrait Named: Shape {\n    fn label(&self) -> String {\n        format!(\"area = {}\", self.area())\n    }\n}\n\nstruct Square { side: f64 }\n\nimpl Shape for Square {\n    fn area(&self) -> f64 {\n        self.side * self.side\n    }\n}\n\nimpl Named for Square {}\n\nfn main() {\n    let s = Square { side: 2.0 };\n    println!(\"{}\", s.label());\n}",
+    "compiles": true,
+    "errorCode": null,
+    "explanation": {
+      "ja": "`trait Named: Shape` は `Named` を実装する型が `Shape` も実装していることを要求する。デフォルトメソッド `label` はスーパートレイト `Shape` の `area` を呼べる。`Square` は両方を実装しているのでコンパイルが通る。",
+      "en": "`trait Named: Shape` requires any type implementing `Named` to also implement `Shape`. The default method `label` can call `area` from the supertrait `Shape`. Since `Square` implements both traits, this compiles."
+    },
+    "why": {
+      "ja": "スーパートレイトの関連項目はサブトレイトを境界にしたコンテキストで使える。そのため `label` のデフォルト実装が `self.area()` を呼べる。",
+      "en": "Associated items of a supertrait are available in any context bounded by the subtrait. That is why the default implementation of `label` can call `self.area()`."
+    },
+    "pitfall": {
+      "ja": "`impl Named for Square` を書くには `impl Shape for Square` も必要。`Shape` を実装していない型に `Named` を実装しようとすると E0277 になる。",
+      "en": "`impl Named for Square` requires `impl Shape for Square` as well. Implementing `Named` for a type without `Shape` produces E0277."
+    },
+    "references": [
+      {
+        "label": "The Rust Book: Defining Shared Behavior with Traits",
+        "url": "https://doc.rust-lang.org/book/ch10-02-traits.html"
+      },
+      {
+        "label": "The Rust Reference: Traits",
+        "url": "https://doc.rust-lang.org/reference/items/traits.html"
+      }
+    ]
+  },
+  {
+    "id": "traits-from-into-fix",
+    "category": "traits",
+    "difficulty": "intermediate",
+    "kind": "fix-choice",
+    "code": "struct Meters(f64);\nstruct Feet(f64);\n\nfn main() {\n    let m = Meters(3.0);\n    println!(\"{}\", m.0);\n    let f: Feet = m.into();\n    println!(\"{}\", f.0);\n}",
+    "compiles": false,
+    "errorCode": "E0277",
+    "choices": [
+      {
+        "id": "impl-from-meters",
+        "label": {
+          "ja": "`From<Meters> for Feet` を実装する",
+          "en": "Implement `From<Meters> for Feet`"
+        },
+        "code": "struct Meters(f64);\nstruct Feet(f64);\n\nimpl From<Meters> for Feet {\n    fn from(m: Meters) -> Self {\n        Feet(m.0 * 3.28084)\n    }\n}\n\nfn main() {\n    let m = Meters(3.0);\n    let f: Feet = m.into();\n    println!(\"{}\", f.0);\n}"
+      },
+      {
+        "id": "impl-from-reverse",
+        "label": {
+          "ja": "`From<Feet> for Meters` を実装する（方向が逆）",
+          "en": "Implement `From<Feet> for Meters` (reverse direction)"
+        },
+        "code": "struct Meters(f64);\nstruct Feet(f64);\n\nimpl From<Feet> for Meters {\n    fn from(f: Feet) -> Self {\n        Meters(f.0 / 3.28084)\n    }\n}\n\nfn main() {\n    let m = Meters(3.0);\n    let f: Feet = m.into();\n    println!(\"{}\", f.0);\n}"
+      },
+      {
+        "id": "inherent-from",
+        "label": {
+          "ja": "`Feet` に固有の `fn from(m: Meters)` を定義する",
+          "en": "Define an inherent `fn from(m: Meters)` on `Feet`"
+        },
+        "code": "struct Meters(f64);\nstruct Feet(f64);\n\nimpl Feet {\n    fn from(m: Meters) -> Feet {\n        Feet(m.0 * 3.28084)\n    }\n}\n\nfn main() {\n    let m = Meters(3.0);\n    let f: Feet = m.into();\n    println!(\"{}\", f.0);\n}"
+      }
+    ],
+    "answer": "impl-from-meters",
+    "explanation": {
+      "ja": "`let f: Feet = m.into();` は `Feet: From<Meters>` を要求する。`From` を実装すると標準ライブラリのブランケット実装で `Into` も自動的に使える。",
+      "en": "`let f: Feet = m.into();` requires `Feet: From<Meters>`. Implementing `From` automatically provides `Into` through the standard library's blanket implementation."
+    },
+    "why": {
+      "ja": "正解の `impl From<Meters> for Feet` がこの要求を満たす。逆方向の `From<Feet> for Meters` は `Meters: From<Feet>` を満たすだけで、`m.into()` には効かない。",
+      "en": "The correct `impl From<Meters> for Feet` satisfies that bound. The reverse `impl From<Feet> for Meters` only provides `Meters: From<Feet>` and does not help `m.into()`."
+    },
+    "pitfall": {
+      "ja": "形だけ似た固有の `Feet::from(m)` を定義しても、`.into()` が要求する `Into` トレイトの実装にはならない。`From` を実装すれば `Into` は自動で満たされる。",
+      "en": "Defining a look-alike inherent `Feet::from(m)` does not implement the `Into` trait required by `.into()`. Implementing `From` satisfies `Into` automatically."
+    },
+    "references": [
+      {
+        "label": "From trait",
+        "url": "https://doc.rust-lang.org/std/convert/trait.From.html"
+      },
+      {
+        "label": "Into trait",
+        "url": "https://doc.rust-lang.org/std/convert/trait.Into.html"
+      }
+    ],
+    "diagnostic": {
+      "code": "E0277",
+      "message": "the trait bound `Feet: From<Meters>` is not satisfied"
+    }
+  },
+  {
+    "id": "traits-impl-iterator-return-types",
+    "category": "traits",
+    "difficulty": "intermediate",
+    "kind": "compile",
+    "code": "fn evens() -> impl Iterator<Item = i32> {\n    (0..4).step_by(2)\n}\n\nfn odds() -> impl Iterator<Item = i32> {\n    (1..4).step_by(2)\n}\n\nfn numbers(use_even: bool) -> impl Iterator<Item = i32> {\n    if use_even {\n        evens()\n    } else {\n        odds()\n    }\n}\n\nfn main() {\n    println!(\"{} {}\", numbers(true).count(), numbers(false).count());\n}",
+    "compiles": false,
+    "errorCode": "E0308",
+    "explanation": {
+      "ja": "戻り値位置の `impl Iterator<Item = i32>` は、関数ごとに隠された具体型を1つ決める。`evens()` と `odds()` はそれぞれ別の `impl Iterator` 型を持つため、`if` の2つの分岐は異なる型になり、E0308（if and else have incompatible types）になる。",
+      "en": "Return-position `impl Iterator<Item = i32>` picks one hidden concrete type per function. `evens()` and `odds()` each have a distinct `impl Iterator` type, so the two `if` branches have different types, producing E0308 (if and else have incompatible types)."
+    },
+    "why": {
+      "ja": "`impl Trait` の戻り値はすべての実行経路で同じ具体型を返す必要がある。分岐ごとに異なる型を返したい場合は、`Box<dyn Iterator<Item = i32>>` に包むか、列挙型で包んで共通の型にする。",
+      "en": "A return-position `impl Trait` must resolve to the same concrete type on every path. To return different types per branch, wrap them in `Box<dyn Iterator<Item = i32>>` or a common enum."
+    },
+    "pitfall": {
+      "ja": "2つの関数がどちらも `-> impl Iterator<Item = i32>` と書かれていても、隠された型は同一ではない。`impl Trait` は型名を省略するだけで、型が一致するわけではない。",
+      "en": "Even when two functions both declare `-> impl Iterator<Item = i32>`, their hidden types are not the same. `impl Trait` hides the type name; it does not make the types equal."
+    },
+    "references": [
+      {
+        "label": "The Rust Reference: Impl trait",
+        "url": "https://doc.rust-lang.org/reference/types/impl-trait.html"
+      },
+      {
+        "label": "Rust Error E0308",
+        "url": "https://doc.rust-lang.org/error_codes/E0308.html"
+      }
+    ]
+  },
+  {
+    "id": "traits-orphan-inherent-impl",
+    "category": "traits",
+    "difficulty": "advanced",
+    "kind": "compile",
+    "code": "impl String {\n    fn shout(&self) -> String {\n        self.to_uppercase()\n    }\n}\n\nfn main() {}",
+    "compiles": false,
+    "errorCode": "E0116",
+    "explanation": {
+      "ja": "`String` は標準ライブラリのクレートで定義された外部型なので、このクレートで固有の `impl`（inherent impl）を追加できない。E0116（cannot define inherent `impl` for a type outside of the crate where the type is defined）になる。",
+      "en": "`String` is an external type defined in the standard library crate, so this crate cannot add an inherent `impl` to it. The compiler reports E0116 (cannot define inherent `impl` for a type outside of the crate where the type is defined)."
+    },
+    "why": {
+      "ja": "メソッドを追加したい場合は、`struct MyString(String);` のようなローカルの newtype を定義してそれに impl を書くか、ローカルに定義した拡張トレイトを `String` に実装する。",
+      "en": "To add methods, define a local newtype such as `struct MyString(String);` and implement on it, or define a local extension trait and implement it for `String`."
+    },
+    "pitfall": {
+      "ja": "`type S = String;` のような型エイリアスを作っても、元の型は `String` のままなので `impl S {}` も E0116 になる。エイリアスは新しい型を作らない。",
+      "en": "A type alias such as `type S = String;` does not create a new type, so `impl S {}` still produces E0116 because the underlying type is still `String`."
+    },
+    "references": [
+      {
+        "label": "Rust Error E0116",
+        "url": "https://doc.rust-lang.org/error_codes/E0116.html"
+      },
+      {
+        "label": "The Rust Book: Defining Shared Behavior with Traits",
+        "url": "https://doc.rust-lang.org/book/ch10-02-traits.html"
+      }
+    ],
+    "diagnostic": {
+      "code": "E0116",
+      "message": "cannot define inherent `impl` for a type outside of the crate where the type is defined"
+    }
+  },
+  {
+    "id": "traits-dyn-object-safety",
+    "category": "traits",
+    "difficulty": "advanced",
+    "kind": "compile",
+    "code": "trait Cloner {\n    fn duplicate(&self) -> Self;\n}\n\nstruct Item;\n\nimpl Cloner for Item {\n    fn duplicate(&self) -> Self {\n        Item\n    }\n}\n\nfn main() {\n    let items: Vec<Box<dyn Cloner>> = vec![Box::new(Item)];\n    println!(\"{}\", items.len());\n}",
+    "compiles": false,
+    "errorCode": "E0038",
+    "explanation": {
+      "ja": "`Cloner` の `duplicate(&self) -> Self` は戻り値に `Self` を含むため、トレイト `Cloner` は dyn 互換（dyn-compatible）ではない。`Box<dyn Cloner>` を使おうとすると E0038 になる。",
+      "en": "Because `Cloner` has `duplicate(&self) -> Self`, which mentions `Self` in its return type, `Cloner` is not dyn-compatible. Attempting to use `Box<dyn Cloner>` produces E0038."
+    },
+    "why": {
+      "ja": "トレイトオブジェクトは具体的な型を消去して扱うため、コンパイル時にサイズが分からない `Self` を値として返すメソッドは vtable に載せられない。対象のメソッドに `where Self: Sized` を付けて非ディスパッチにするか、トレイトオブジェクトを使わない設計にする。",
+      "en": "A trait object erases the concrete type, so a method returning `Self` by value cannot be dispatched through its vtable because the size is unknown. Mark such a method `where Self: Sized` to make it non-dispatchable, or avoid trait objects in the design."
+    },
+    "pitfall": {
+      "ja": "すべてのトレイトがトレイトオブジェクトにできるわけではない。`Self` を値として返すメソッドやジェネリックメソッドは dyn 互換性を壊す。`&self` を受け取るだけなら問題ない。",
+      "en": "Not every trait can be a trait object. Methods returning `Self` by value, and generic methods, break dyn compatibility. A method that only takes `&self` is fine."
+    },
+    "references": [
+      {
+        "label": "Rust Error E0038",
+        "url": "https://doc.rust-lang.org/error_codes/E0038.html"
+      },
+      {
+        "label": "The Rust Reference: Traits (Dyn compatibility)",
+        "url": "https://doc.rust-lang.org/reference/items/traits.html"
+      }
+    ],
+    "diagnostic": {
+      "code": "E0038",
+      "message": "the trait `Cloner` is not dyn compatible"
+    }
+  },
+  {
+    "id": "traits-blanket-conflict",
+    "category": "traits",
+    "difficulty": "advanced",
+    "kind": "compile",
+    "code": "trait Tag {\n    fn tag(&self) -> &'static str;\n}\n\nimpl<T> Tag for T {\n    fn tag(&self) -> &'static str {\n        \"any\"\n    }\n}\n\nstruct Item;\n\nimpl Tag for Item {\n    fn tag(&self) -> &'static str {\n        \"item\"\n    }\n}\n\nfn main() {}",
+    "compiles": false,
+    "errorCode": "E0119",
+    "explanation": {
+      "ja": "`impl<T> Tag for T` はすべての型 `T` に `Tag` を実装する（ブランケット実装）。`Item` も含まれるため、後から書いた `impl Tag for Item` と重複し、E0119（conflicting implementations of trait `Tag` for type `Item`）になる。",
+      "en": "`impl<T> Tag for T` implements `Tag` for every type `T` (a blanket implementation). Since that includes `Item`, the later `impl Tag for Item` overlaps with it, producing E0119 (conflicting implementations of trait `Tag` for type `Item`)."
+    },
+    "why": {
+      "ja": "Rust は同じ型に対して同じトレイトの実装が重複することを許さない。特定の型だけ別実装にしたいならブランケット側を境界付き（例: `impl<T: SomeBound> Tag for T`）にして `Item` を含まないようにするか、個別実装を削除する。",
+      "en": "Rust forbids overlapping implementations of the same trait for the same type. To customize one type, narrow the blanket impl with a bound (e.g., `impl<T: SomeBound> Tag for T`) so that `Item` is not covered, or remove the specific impl."
+    },
+    "pitfall": {
+      "ja": "ブランケット実装は書いた時点で将来の型も含めて広くカバーする。具体的な型への別実装は、境界で除外されていない限り必ず競合する。",
+      "en": "A blanket impl broadly covers types, including future ones. A separate impl for a concrete type conflicts unless it is excluded by the bounds."
+    },
+    "references": [
+      {
+        "label": "Rust Error E0119",
+        "url": "https://doc.rust-lang.org/error_codes/E0119.html"
+      },
+      {
+        "label": "The Rust Book: Defining Shared Behavior with Traits",
+        "url": "https://doc.rust-lang.org/book/ch10-02-traits.html"
+      }
+    ],
+    "diagnostic": {
+      "code": "E0119",
+      "message": "conflicting implementations of trait `Tag` for type `Item`"
+    }
+  }
+]

@@ -1,0 +1,740 @@
+[
+  {
+    "id": "lifetime-return-local-ref",
+    "category": "lifetime",
+    "difficulty": "beginner",
+    "kind": "compile",
+    "code": "fn make<'a>() -> &'a str {\n    let s = String::from(\"hi\");\n    &s\n}\n\nfn main() {\n    println!(\"{}\", make());\n}",
+    "compiles": false,
+    "errorCode": "E0515",
+    "explanation": {
+      "ja": "`make` はローカル変数 `s` への参照を返そうとしている。`s` は関数の終了時に破棄されるため、戻り値の参照は呼び出し元で使えるだけの寿命を持たない。rustc は E0515 で拒否する。",
+      "en": "`make` tries to return a reference to the local variable `s`. `s` is dropped when the function ends, so the returned reference does not live long enough for the caller. rustc rejects this with E0515."
+    },
+    "why": {
+      "ja": "参照を返す関数は、呼び出し元より長く生きるデータを参照する必要がある。引数として受け取った `&str` を返すか、所有権ごと `String` を返すのが正しい設計。",
+      "en": "A function returning a reference must point to data that lives longer than the caller. Return a `&str` received as an argument, or return the owned `String` by value."
+    },
+    "pitfall": {
+      "ja": "戻り値に `'a` を付けてライフタイムを明示しても、ローカル変数の寿命は延びない。参照の元データが参照より長生きすることが条件。",
+      "en": "Adding an explicit `'a` lifetime to the return type does not extend a local variable's lifetime. The referenced data must outlive the reference."
+    },
+    "references": [
+      {
+        "label": "The Rust Book: Validating References with Lifetimes",
+        "url": "https://doc.rust-lang.org/book/ch10-03-lifetime-syntax.html"
+      },
+      {
+        "label": "Rust Error E0515",
+        "url": "https://doc.rust-lang.org/error_codes/E0515.html"
+      }
+    ],
+    "diagnostic": {
+      "code": "E0515",
+      "message": "cannot return reference to local variable `s`"
+    }
+  },
+  {
+    "id": "lifetime-missing-specifier",
+    "category": "lifetime",
+    "difficulty": "beginner",
+    "kind": "compile",
+    "code": "fn pick(a: &str, b: &str) -> &str {\n    if a.len() > b.len() { a } else { b }\n}\n\nfn main() {\n    let x = String::from(\"hi\");\n    let y = String::from(\"hello\");\n    println!(\"{}\", pick(&x, &y));\n}",
+    "compiles": false,
+    "errorCode": "E0106",
+    "explanation": {
+      "ja": "`pick` は2つの入力参照 `a`、`b` を受け取り、参照を返す。ライフタイム省略規則では入力ライフタイムが複数ある場合に戻り値へ対応付けられないため、`E0106`（missing lifetime specifier）になる。",
+      "en": "`pick` takes two input references, `a` and `b`, and returns a reference. Lifetime elision cannot map multiple input lifetimes to the return type, so rustc reports `E0106` (missing lifetime specifier)."
+    },
+    "why": {
+      "ja": "`fn pick<'a>(a: &'a str, b: &'a str) -> &'a str` のように戻り値のライフタイムを入力に結び付ける。",
+      "en": "Tie the return lifetime to the inputs, for example with `fn pick<'a>(a: &'a str, b: &'a str) -> &'a str`."
+    },
+    "pitfall": {
+      "ja": "関数本体が `a` しか返さない場合でも、コンパイラは本体から戻り値のライフタイムを推論しない。シグネチャでの明示が必要。",
+      "en": "Even if the body returns only `a`, the compiler does not infer the return lifetime from the body. It must be stated in the signature."
+    },
+    "references": [
+      {
+        "label": "The Rust Book: Validating References with Lifetimes",
+        "url": "https://doc.rust-lang.org/book/ch10-03-lifetime-syntax.html"
+      },
+      {
+        "label": "Rust Error E0106",
+        "url": "https://doc.rust-lang.org/error_codes/E0106.html"
+      }
+    ],
+    "diagnostic": {
+      "code": "E0106",
+      "message": "missing lifetime specifier"
+    }
+  },
+  {
+    "id": "lifetime-temp-dropped",
+    "category": "lifetime",
+    "difficulty": "intermediate",
+    "kind": "compile",
+    "code": "fn main() {\n    let r = String::from(\"hi\").as_str();\n    println!(\"{r}\");\n}",
+    "compiles": false,
+    "errorCode": "E0716",
+    "explanation": {
+      "ja": "`String::from` が作った一時値は文の終わりで破棄される。`.as_str()` はその一時値への参照を返すため、`r` は破棄済みのデータを指すことになり E0716 になる。",
+      "en": "The temporary `String` created by `String::from` is dropped at the end of the statement. `.as_str()` borrows that temporary, so `r` would point to dropped data, producing E0716."
+    },
+    "why": {
+      "ja": "`let s = String::from(\"hi\"); let r = s.as_str();` のように所有者を先に変数へ束縛し、その変数を借用する。",
+      "en": "Bind the owner to a variable first, then borrow it: `let s = String::from(\"hi\"); let r = s.as_str();`."
+    },
+    "pitfall": {
+      "ja": "`let r = &String::from(\"hi\");` は一時値の寿命延長が効くが、`.as_str()` のようにメソッド呼び出しを挟むと延長されない。",
+      "en": "`let r = &String::from(\"hi\");` benefits from temporary lifetime extension, but extension does not apply when a method call such as `.as_str()` sits in between."
+    },
+    "references": [
+      {
+        "label": "The Rust Book: Validating References with Lifetimes",
+        "url": "https://doc.rust-lang.org/book/ch10-03-lifetime-syntax.html"
+      },
+      {
+        "label": "Rust Error E0716",
+        "url": "https://doc.rust-lang.org/error_codes/E0716.html"
+      }
+    ],
+    "diagnostic": {
+      "code": "E0716",
+      "message": "temporary value dropped while borrowed"
+    }
+  },
+  {
+    "id": "lifetime-local-outlives-block",
+    "category": "lifetime",
+    "difficulty": "intermediate",
+    "kind": "compile",
+    "code": "fn main() {\n    let r: &str;\n    {\n        let s = String::from(\"inner\");\n        r = &s;\n    }\n    println!(\"{r}\");\n}",
+    "compiles": false,
+    "errorCode": "E0597",
+    "explanation": {
+      "ja": "内側のブロックで生成した `s` はブロック終了時に破棄されるが、`r` はその後も `println!` で使われる。`s` の寿命が `r` の借用より短く、E0597（`s` does not live long enough）になる。",
+      "en": "The inner block creates `s`, which is dropped when the block ends, but `r` is still used later in `println!`. `s` does not live as long as the borrow in `r`, producing E0597 (`s` does not live long enough)."
+    },
+    "why": {
+      "ja": "`s` を内側のブロックの外で宣言して `r` より長く生きるようにするか、`r` を参照ではなく所有値（`String`）にする。",
+      "en": "Declare `s` outside the inner block so it outlives `r`, or make `r` an owned `String` instead of a reference."
+    },
+    "pitfall": {
+      "ja": "コンパイラは参照の宣言位置ではなく、実際に最後に使われる位置まで借用が続くとみなす。`r` の使用をブロック内に収めるならこのコードは通る。",
+      "en": "The compiler treats a borrow as lasting until its last use, not just its declaration. If the use of `r` were kept inside the block, this code would compile."
+    },
+    "references": [
+      {
+        "label": "The Rust Book: Validating References with Lifetimes",
+        "url": "https://doc.rust-lang.org/book/ch10-03-lifetime-syntax.html"
+      },
+      {
+        "label": "Rust Error E0597",
+        "url": "https://doc.rust-lang.org/error_codes/E0597.html"
+      }
+    ],
+    "diagram": {
+      "title": {
+        "ja": "ブロック終了で借用先が破棄される",
+        "en": "The borrowed value is dropped at the end of the block"
+      },
+      "steps": [
+        {
+          "line": 2,
+          "states": {
+            "r": "uninit"
+          },
+          "note": {
+            "ja": "r を型注釈付きで宣言（未初期化）",
+            "en": "Declare r with a type annotation (uninitialized)"
+          }
+        },
+        {
+          "line": 4,
+          "states": {
+            "s": "alive"
+          },
+          "note": {
+            "ja": "内側のスコープで s を生成し、String を所有する",
+            "en": "Create s in the inner scope; it owns the String"
+          }
+        },
+        {
+          "line": 5,
+          "states": {
+            "s": "borrowed",
+            "r": "alive"
+          },
+          "note": {
+            "ja": "s を共有借用して r に代入する",
+            "en": "r takes a shared borrow of s"
+          }
+        },
+        {
+          "line": 6,
+          "states": {
+            "s": "dropped",
+            "r": "alive"
+          },
+          "note": {
+            "ja": "ブロック終了で s が破棄され、r は参照先を失う",
+            "en": "s is dropped at the end of the block, leaving r dangling"
+          }
+        },
+        {
+          "line": 7,
+          "states": {
+            "s": "dropped",
+            "r": "alive"
+          },
+          "note": {
+            "ja": "破棄済みのデータを r から読もうとし、E0597 になる",
+            "en": "Reading through r would access dropped data, so E0597"
+          }
+        }
+      ]
+    },
+    "diagnostic": {
+      "code": "E0597",
+      "message": "`s` does not live long enough"
+    }
+  },
+  {
+    "id": "lifetime-move-while-borrowed",
+    "category": "lifetime",
+    "difficulty": "intermediate",
+    "kind": "compile",
+    "code": "fn main() {\n    let s = String::from(\"hello\");\n    let r = &s;\n    let t = s;\n    println!(\"{r} {t}\");\n}",
+    "compiles": false,
+    "errorCode": "E0505",
+    "explanation": {
+      "ja": "`r = &s` による共有借用が後ろの `println!` まで生きている。その間に `let t = s;` で `s` をムーブしようとすると、借用中の値を動かせないため E0505 になる。",
+      "en": "The shared borrow `r = &s` lives until the later `println!`. Moving `s` into `t` while it is borrowed is not allowed, producing E0505."
+    },
+    "why": {
+      "ja": "共有借用が終わってから `s` をムーブするか、`let t = s.clone();` で複製する。あるいは `r` を先に使い終える。",
+      "en": "Move `s` after the shared borrow ends, clone it with `let t = s.clone();`, or finish using `r` before the move."
+    },
+    "pitfall": {
+      "ja": "`r` の宣言位置や `let t = s;` の行だけを見て「先に使ったから大丈夫」と判断しない。借用は最後に使われる `println!` まで続く。",
+      "en": "Do not assume the move is fine just because `r` was used earlier. The borrow lasts until the `println!` where `r` is last used."
+    },
+    "references": [
+      {
+        "label": "The Rust Book: References and Borrowing",
+        "url": "https://doc.rust-lang.org/book/ch04-02-references-and-borrowing.html"
+      },
+      {
+        "label": "Rust Error E0505",
+        "url": "https://doc.rust-lang.org/error_codes/E0505.html"
+      }
+    ],
+    "diagram": {
+      "title": {
+        "ja": "借用中の値はムーブできない",
+        "en": "A borrowed value cannot be moved"
+      },
+      "steps": [
+        {
+          "line": 2,
+          "states": {
+            "s": "alive"
+          },
+          "note": {
+            "ja": "String を生成し、s が所有する",
+            "en": "Create the String; s owns it"
+          }
+        },
+        {
+          "line": 3,
+          "states": {
+            "s": "borrowed",
+            "r": "alive"
+          },
+          "note": {
+            "ja": "r が s を共有借用する",
+            "en": "r takes a shared borrow of s"
+          }
+        },
+        {
+          "line": 4,
+          "states": {
+            "s": "moved",
+            "t": "alive",
+            "r": "alive"
+          },
+          "note": {
+            "ja": "借用が生きているため s のムーブは拒否される（E0505）",
+            "en": "The move of s is rejected because the borrow is still alive (E0505)"
+          }
+        },
+        {
+          "line": 5,
+          "states": {
+            "s": "moved",
+            "t": "alive",
+            "r": "alive"
+          },
+          "note": {
+            "ja": "r の使用まで借用が続くため、コンパイルできない",
+            "en": "The borrow lasts until this use of r, so the program does not compile"
+          }
+        }
+      ]
+    },
+    "diagnostic": {
+      "code": "E0505",
+      "message": "cannot move out of `s` because it is borrowed"
+    }
+  },
+  {
+    "id": "lifetime-move-behind-ref",
+    "category": "lifetime",
+    "difficulty": "intermediate",
+    "kind": "compile",
+    "code": "struct Holder<'a> {\n    name: String,\n    tag: &'a str,\n}\n\nfn take(h: &Holder<'_>) -> String {\n    println!(\"{}\", h.tag);\n    h.name\n}\n\nfn main() {\n    let h = Holder { name: String::from(\"a\"), tag: \"b\" };\n    println!(\"{}\", take(&h));\n}",
+    "compiles": false,
+    "errorCode": "E0507",
+    "explanation": {
+      "ja": "`take` は `&Holder` を受け取る。`h.name` は `String` を所有するフィールドで、共有参照の背後の値をそのままムーブして返そうとすると E0507 になる。",
+      "en": "`take` receives `&Holder`. The field `h.name` owns a `String`, and returning it by value would move it out from behind a shared reference, producing E0507."
+    },
+    "why": {
+      "ja": "所有者のまま値を取り出すなら `h.name.clone()` で複製する。借用のまま返すなら `fn take(h: &Holder) -> &str` のように参照を返す。",
+      "en": "Clone the value with `h.name.clone()` if an owned value is needed. If a borrow is enough, return a reference such as `fn take(h: &Holder) -> &str`."
+    },
+    "pitfall": {
+      "ja": "`tag: &'a str` のように参照型のフィールドはコピーできるが、`name: String` は非 `Copy` なのでムーブが必要になる。フィールドの型ごとに扱いが異なる。",
+      "en": "A reference field such as `tag: &'a str` can be copied, but `name: String` is not `Copy` and would require a move. Fields are handled according to their types."
+    },
+    "references": [
+      {
+        "label": "Rust Error E0507",
+        "url": "https://doc.rust-lang.org/error_codes/E0507.html"
+      },
+      {
+        "label": "The Rust Book: References and Borrowing",
+        "url": "https://doc.rust-lang.org/book/ch04-02-references-and-borrowing.html"
+      }
+    ],
+    "diagnostic": {
+      "code": "E0507",
+      "message": "cannot move out of `h.name` which is behind a shared reference"
+    }
+  },
+  {
+    "id": "lifetime-shared-ref-mutate",
+    "category": "lifetime",
+    "difficulty": "intermediate",
+    "kind": "compile",
+    "code": "fn push_one(values: &Vec<i32>) {\n    values.push(1);\n}\n\nfn main() {\n    let values = vec![2, 3];\n    push_one(&values);\n    println!(\"{values:?}\");\n}",
+    "compiles": false,
+    "errorCode": "E0596",
+    "explanation": {
+      "ja": "`values` は `&Vec<i32>`、つまり共有借用。`push` は要素を追加するために `&mut self` を必要とするため、共有参照越しには呼べず E0596（cannot borrow as mutable）になる。",
+      "en": "`values` is `&Vec<i32>`, a shared reference. `push` requires `&mut self` to add an element, so it cannot be called through a shared reference; this produces E0596 (cannot borrow as mutable)."
+    },
+    "why": {
+      "ja": "`fn push_one(values: &mut Vec<i32>)` に変更し、呼び出し側も `let mut values = ...; push_one(&mut values);` とする。",
+      "en": "Change the parameter to `values: &mut Vec<i32>` and have the caller use `let mut values = ...; push_one(&mut values);`."
+    },
+    "pitfall": {
+      "ja": "`fn push_one(mut values: &Vec<i32>)` のように参照束縛を `mut` にしても、参照先の `Vec` は書き換えられない。`&mut` が必要。",
+      "en": "Making the reference binding mutable with `mut values: &Vec<i32>` does not allow mutating the `Vec` it points to. `&mut` is required."
+    },
+    "references": [
+      {
+        "label": "Rust Error E0596",
+        "url": "https://doc.rust-lang.org/error_codes/E0596.html"
+      },
+      {
+        "label": "The Rust Book: References and Borrowing",
+        "url": "https://doc.rust-lang.org/book/ch04-02-references-and-borrowing.html"
+      }
+    ],
+    "diagnostic": {
+      "code": "E0596",
+      "message": "cannot borrow `*values` as mutable, as it is behind a `&` reference"
+    }
+  },
+  {
+    "id": "lifetime-invariance-cell-mismatch",
+    "category": "lifetime",
+    "difficulty": "advanced",
+    "kind": "compile",
+    "code": "use std::cell::Cell;\n\nfn takes_static(_: &'static Cell<&'static str>) {}\n\nfn forward<'a>(x: &'a Cell<&'a str>) {\n    takes_static(x);\n}\n\nfn main() {\n    let s = String::from(\"hi\");\n    let c = Cell::new(s.as_str());\n    forward(&c);\n}",
+    "compiles": false,
+    "errorCode": "E0521",
+    "explanation": {
+      "ja": "`Cell<T>` は `T` について不変（invariant）であるため、`&'a Cell<&'a str>` を `&'static Cell<&'static str>` として渡せない。`takes_static` は `'static` を要求し、`'a` はローカル変数の借用なので `'a` が `'static` より長く生きることを満たせない。エラーは E0521（borrowed data escapes outside of function）になる。",
+      "en": "`Cell<T>` is invariant in `T`, so `&'a Cell<&'a str>` cannot be passed where `&'static Cell<&'static str>` is expected. `takes_static` requires `'static`, but `'a` borrows a local value and cannot outlive `'static`; rustc reports E0521 (borrowed data escapes outside of function)."
+    },
+    "why": {
+      "ja": "`Cell` は中身を書き換えられるため、参照の変性（variance）を共変にするとライフタイムの短い値を書き込んで参照を不正に延ばせてしまう。よって `Cell<T>` は `T` について不変で、`&'a Cell<&'a str>` と `&'static Cell<&'static str>` は互換にならない。",
+      "en": "Because `Cell` allows mutation of its contents, covariant variance would allow writing a short-lived value and then reading it through a longer reference. `Cell<T>` is therefore invariant in `T`, and `&'a Cell<&'a str>` is not compatible with `&'static Cell<&'static str>`."
+    },
+    "pitfall": {
+      "ja": "`&'static str` が `&'r str` に短縮できるのは共変な位置だけ。`&mut T` や `Cell<T>` のように不変な型の内側では、ライフタイムを付け替えられない。",
+      "en": "`&'static str` can shorten to `&'r str` only in covariant positions. Inside invariant types such as `&mut T` or `Cell<T>`, lifetimes cannot be swapped."
+    },
+    "references": [
+      {
+        "label": "Rust Error E0521",
+        "url": "https://doc.rust-lang.org/error_codes/E0521.html"
+      },
+      {
+        "label": "The Rust Reference: Subtyping and Variance",
+        "url": "https://doc.rust-lang.org/reference/subtyping.html"
+      }
+    ],
+    "diagnostic": {
+      "code": "E0521",
+      "message": "borrowed data escapes outside of function"
+    }
+  },
+  {
+    "id": "lifetime-struct-borrow",
+    "category": "lifetime",
+    "difficulty": "beginner",
+    "kind": "compile",
+    "code": "struct Snapshot<'a> {\n    text: &'a str,\n}\n\nfn main() {\n    let text = String::from(\"hello\");\n    let snap = Snapshot { text: &text };\n    println!(\"{}\", snap.text);\n}",
+    "compiles": true,
+    "errorCode": null,
+    "explanation": {
+      "ja": "`Snapshot<'a>` は文字列への参照だけを保持する。`let text = String::from(\"hello\");` で生成した `text` は `main` の終わりまで生きるため、`snap` が `&text` を保持しても問題ない。",
+      "en": "`Snapshot<'a>` holds only a reference to a string. The `text` created by `let text = String::from(\"hello\");` lives until the end of `main`, so `snap` can safely hold `&text`."
+    },
+    "why": {
+      "ja": "参照を持つ構造体はライフタイム引数で借用先との関係を表す。ここでは `text` が借り手の `snap` より長く生きるので、ライフタイム条件を満たす。",
+      "en": "A struct holding references uses a lifetime parameter to express its relationship with the borrowed data. Here `text` outlives `snap`, so the lifetime requirement is satisfied."
+    },
+    "pitfall": {
+      "ja": "構造体に参照を持たせるときはライフタイム引数が必要。`Snapshot { text: &text }` の `text` がブロック内で作られ、`snap` を外で使うと E0597 になる。",
+      "en": "Structs that hold references need a lifetime parameter. If `text` were created inside a block and `snap` were used outside it, the code would fail with E0597."
+    },
+    "references": [
+      {
+        "label": "The Rust Book: Validating References with Lifetimes",
+        "url": "https://doc.rust-lang.org/book/ch10-03-lifetime-syntax.html"
+      },
+      {
+        "label": "The Rust Reference: References and pointers",
+        "url": "https://doc.rust-lang.org/std/primitive.reference.html"
+      }
+    ],
+    "diagram": {
+      "title": {
+        "ja": "構造体が参照を保持する",
+        "en": "A struct holds a reference"
+      },
+      "steps": [
+        {
+          "line": 6,
+          "states": {
+            "text": "alive"
+          },
+          "note": {
+            "ja": "String を生成し、text が所有する",
+            "en": "Create the String; text owns it"
+          }
+        },
+        {
+          "line": 7,
+          "states": {
+            "text": "borrowed",
+            "snap": "alive"
+          },
+          "note": {
+            "ja": "snap が text を共有借用する",
+            "en": "snap takes a shared borrow of text"
+          }
+        },
+        {
+          "line": 8,
+          "states": {
+            "text": "borrowed",
+            "snap": "alive"
+          },
+          "note": {
+            "ja": "snap.text から text の内容を読める",
+            "en": "snap.text reads the borrowed text"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "lifetime-elision-first-word",
+    "category": "lifetime",
+    "difficulty": "beginner",
+    "kind": "compile",
+    "code": "fn first_word(s: &str) -> &str {\n    s.split(' ').next().unwrap()\n}\n\nfn main() {\n    let s = String::from(\"hello world\");\n    println!(\"{}\", first_word(&s));\n}",
+    "compiles": true,
+    "errorCode": null,
+    "explanation": {
+      "ja": "入力の参照は `s: &str` の1つだけ。ライフタイム省略規則により、その入力ライフタイムが戻り値の `&str` に割り当てられる。`split` の結果は `s` を借りているので、コンパイルが通る。",
+      "en": "There is exactly one input reference, `s: &str`. Lifetime elision assigns that input lifetime to the returned `&str`. The `split` result borrows from `s`, so the code compiles."
+    },
+    "why": {
+      "ja": "単一の入力参照の場合は省略でも戻り値のライフタイムが一意に決まる。`first_word` が返す参照は引数 `s` と同じ期間だけ有効。",
+      "en": "With a single input reference, elision determines the return lifetime uniquely. The reference returned by `first_word` is valid for the same period as the argument `s`."
+    },
+    "pitfall": {
+      "ja": "入力参照が2つ以上になると省略規則が働かず、E0106 になる。その場合は戻り値のライフタイムを明示する。",
+      "en": "With two or more input references, elision stops applying and E0106 occurs. In that case, state the return lifetime explicitly."
+    },
+    "references": [
+      {
+        "label": "The Rust Book: Validating References with Lifetimes",
+        "url": "https://doc.rust-lang.org/book/ch10-03-lifetime-syntax.html"
+      },
+      {
+        "label": "Rust Error E0106",
+        "url": "https://doc.rust-lang.org/error_codes/E0106.html"
+      }
+    ]
+  },
+  {
+    "id": "lifetime-static-str",
+    "category": "lifetime",
+    "difficulty": "beginner",
+    "kind": "compile",
+    "code": "fn greeting() -> &'static str {\n    \"hello\"\n}\n\nfn main() {\n    let r: &'static str = greeting();\n    println!(\"{r}\");\n}",
+    "compiles": true,
+    "errorCode": null,
+    "explanation": {
+      "ja": "文字列リテラル `\"hello\"` はプログラム全体と同じ `'static` ライフタイムを持つ。`greeting` はその参照を返すのでコンパイルが通る。",
+      "en": "The string literal `\"hello\"` has the `'static` lifetime, which lasts for the entire program. `greeting` returns a reference to it, so the code compiles."
+    },
+    "why": {
+      "ja": "`'static` はプログラムが実行されている間ずっと有効なデータを表す。リテラルはバイナリに埋め込まれるためこのライフタイムを持つ。",
+      "en": "`'static` describes data valid for the whole execution of the program. String literals have this lifetime because they are embedded in the binary."
+    },
+    "pitfall": {
+      "ja": "`'static` を付ければローカル変数の参照を返せるわけではない。リテラルや意図的にリークしたデータなど、実際に全体期間生きる値だけが `'static` を持てる。",
+      "en": "Marking a return type `'static` does not let you return a reference to a local. Only values that truly last the whole program, such as literals or intentionally leaked data, have `'static`."
+    },
+    "references": [
+      {
+        "label": "The Rust Book: Validating References with Lifetimes",
+        "url": "https://doc.rust-lang.org/book/ch10-03-lifetime-syntax.html"
+      },
+      {
+        "label": "std: Primitive str",
+        "url": "https://doc.rust-lang.org/std/primitive.str.html"
+      }
+    ]
+  },
+  {
+    "id": "lifetime-longest-annotation",
+    "category": "lifetime",
+    "difficulty": "advanced",
+    "kind": "compile",
+    "code": "fn longest<'a>(a: &'a str, b: &'a str) -> &'a str {\n    if a.len() >= b.len() { a } else { b }\n}\n\nfn main() {\n    let a = String::from(\"rust\");\n    let b = String::from(\"duel\");\n    println!(\"{}\", longest(&a, &b));\n}",
+    "compiles": true,
+    "errorCode": null,
+    "explanation": {
+      "ja": "`a` と `b` はどちらも `&'a str` に統一され、戻り値も `'a` に結び付いている。呼び出し側では `a`、`b` とも `main` の最後まで生きているため、`longest(&a, &b)` はコンパイルが通る。",
+      "en": "Both `a` and `b` are unified as `&'a str`, and the return value is tied to `'a`. At the call site, both `a` and `b` live until the end of `main`, so `longest(&a, &b)` compiles."
+    },
+    "why": {
+      "ja": "関数のライフタイム `'a` は呼び出しごとに、`a` と `b` の借用が両方有効な期間として決まる。関数は寿命を延ばすのではなく、両引数と戻り値の関係を制約するだけ。",
+      "en": "For each call, `'a` is chosen as a period during which both borrows are valid. The function does not extend lifetimes; it only constrains the relationship between the arguments and the return value."
+    },
+    "pitfall": {
+      "ja": "`longest` が返す参照を、片方の引数が破棄された後に使うと E0597 になる。両引数が戻り値の使用位置まで生きている必要がある。",
+      "en": "Using the reference returned by `longest` after either argument is dropped produces E0597. Both arguments must stay alive until the returned reference is last used."
+    },
+    "references": [
+      {
+        "label": "The Rust Book: Validating References with Lifetimes",
+        "url": "https://doc.rust-lang.org/book/ch10-03-lifetime-syntax.html"
+      },
+      {
+        "label": "The Rust Book: Generic Data Types",
+        "url": "https://doc.rust-lang.org/book/ch10-02-generics.html"
+      }
+    ]
+  },
+  {
+    "id": "lifetime-error-cause-block-drop",
+    "category": "lifetime",
+    "difficulty": "advanced",
+    "kind": "error-cause",
+    "code": "fn main() {\n    let r: &String;\n    {\n        let s = String::from(\"temp\");\n        r = &s;\n    }\n    println!(\"{r}\");\n}",
+    "compiles": false,
+    "errorCode": "E0597",
+    "choices": [
+      {
+        "id": "local-dropped",
+        "label": {
+          "ja": "内側のブロックで宣言した `s` が破棄され、`r` が参照先を失う",
+          "en": "`s` is dropped at the end of the inner block, leaving `r` with a dangling reference"
+        }
+      },
+      {
+        "id": "not-mut",
+        "label": {
+          "ja": "`r` が `mut` で宣言されていない",
+          "en": "`r` is not declared `mut`"
+        }
+      },
+      {
+        "id": "string-no-borrow",
+        "label": {
+          "ja": "`String` は共有借用できない",
+          "en": "`String` cannot be borrowed immutably"
+        }
+      }
+    ],
+    "answer": "local-dropped",
+    "explanation": {
+      "ja": "`s` は内側のブロックの終わりで破棄されるが、`r` に代入した参照は `println!` の位置まで使われる。参照先の寿命が借用の期間より短いため E0597 になる。",
+      "en": "`s` is dropped at the end of the inner block, but the reference stored in `r` is used later at `println!`. The referent does not live as long as the borrow, so this produces E0597."
+    },
+    "why": {
+      "ja": "`s` を内側のブロックの外で宣言するか、`r` を所有値（`String`）にして参照を持たせないようにする。参照を保持するなら参照先が参照より長く生きる必要がある。",
+      "en": "Declare `s` outside the inner block, or make `r` an owned `String` instead of holding a reference. If a reference is kept, the referent must outlive it."
+    },
+    "pitfall": {
+      "ja": "`let mut r` に変更しても参照先の寿命は延びない。問題は `r` の可変性ではなく、`s` のスコープが短すぎること。",
+      "en": "Changing `r` to `let mut r` does not extend the referent's lifetime. The issue is not mutability of `r` but that the scope of `s` is too short."
+    },
+    "references": [
+      {
+        "label": "Rust Error E0597",
+        "url": "https://doc.rust-lang.org/error_codes/E0597.html"
+      },
+      {
+        "label": "The Rust Book: Validating References with Lifetimes",
+        "url": "https://doc.rust-lang.org/book/ch10-03-lifetime-syntax.html"
+      }
+    ],
+    "diagnostic": {
+      "code": "E0597",
+      "message": "`s` does not live long enough"
+    }
+  },
+  {
+    "id": "lifetime-error-cause-ambiguous",
+    "category": "lifetime",
+    "difficulty": "advanced",
+    "kind": "error-cause",
+    "code": "fn choose(a: &str, b: &str) -> &str {\n    let _ = b;\n    a\n}\n\nfn main() {\n    let x = String::from(\"x\");\n    println!(\"{}\", choose(&x, \"y\"));\n}",
+    "compiles": false,
+    "errorCode": "E0106",
+    "choices": [
+      {
+        "id": "ambiguous-output",
+        "label": {
+          "ja": "戻り値が `a`・`b` のどちらのライフタイムを取るか、シグネチャから一意に決まらない",
+          "en": "The signature does not say which input lifetime, `a` or `b`, the returned reference borrows from"
+        }
+      },
+      {
+        "id": "literal-static",
+        "label": {
+          "ja": "文字列リテラルにライフタイムがない",
+          "en": "String literals have no lifetime"
+        }
+      },
+      {
+        "id": "takes-ownership",
+        "label": {
+          "ja": "`choose` が引数の所有権をムーブしてしまう",
+          "en": "`choose` moves ownership of its arguments"
+        }
+      }
+    ],
+    "answer": "ambiguous-output",
+    "explanation": {
+      "ja": "入力に2つの参照があるのに、戻り値の `&str` にライフタイムが書かれていない。ライフタイム省略規則ではどちらか選べないため E0106（missing lifetime specifier）になる。`fn choose<'a>(a: &'a str, b: &'a str) -> &'a str` のように明示する。",
+      "en": "There are two input references, but the returned `&str` has no lifetime annotation. Lifetime elision cannot choose between them, so rustc reports E0106 (missing lifetime specifier). State it explicitly, as in `fn choose<'a>(a: &'a str, b: &'a str) -> &'a str`."
+    },
+    "why": {
+      "ja": "省略規則は入力が1つなら戻り値に割り当てるが、2つ以上は不可。どちらを返すかを型で示す必要がある。",
+      "en": "Elision assigns the single input lifetime to the output, but cannot do so with two or more inputs. The type must say which input the output is tied to."
+    },
+    "pitfall": {
+      "ja": "本体が `a` を返していても、コンパイラは戻り値のライフタイムを本体からは推論しない。シグネチャで明示する必要がある。",
+      "en": "Even though the body returns `a`, the compiler does not infer the return lifetime from the body. It must be stated in the signature."
+    },
+    "references": [
+      {
+        "label": "Rust Error E0106",
+        "url": "https://doc.rust-lang.org/error_codes/E0106.html"
+      },
+      {
+        "label": "The Rust Book: Validating References with Lifetimes",
+        "url": "https://doc.rust-lang.org/book/ch10-03-lifetime-syntax.html"
+      }
+    ],
+    "diagnostic": {
+      "code": "E0106",
+      "message": "missing lifetime specifier"
+    }
+  },
+  {
+    "id": "lifetime-fix-block-scope",
+    "category": "lifetime",
+    "difficulty": "advanced",
+    "kind": "fix-choice",
+    "code": "fn main() {\n    let text: &String;\n    {\n        let s = String::from(\"hello\");\n        text = &s;\n    }\n    println!(\"{text}\");\n}",
+    "compiles": false,
+    "errorCode": "E0597",
+    "choices": [
+      {
+        "id": "keep-outside",
+        "label": {
+          "ja": "`s` を内側のブロックの外で宣言し、`text` より長く生きるようにする",
+          "en": "Declare `s` outside the inner block so it outlives `text`"
+        },
+        "code": "fn main() {\n    let s = String::from(\"hello\");\n    let text: &String = &s;\n    println!(\"{text}\");\n}"
+      },
+      {
+        "id": "make-mut",
+        "label": {
+          "ja": "`text` を `mut` にして代入できるようにする",
+          "en": "Make `text` mutable so it can be assigned"
+        },
+        "code": "fn main() {\n    let mut text: &String;\n    {\n        let s = String::from(\"hello\");\n        text = &s;\n    }\n    println!(\"{text}\");\n}"
+      },
+      {
+        "id": "clone-ref",
+        "label": {
+          "ja": "`s.clone()` の結果への参照を `text` に代入する",
+          "en": "Assign a reference to the result of `s.clone()` to `text`"
+        },
+        "code": "fn main() {\n    let text: &String;\n    {\n        let s = String::from(\"hello\");\n        text = &s.clone();\n    }\n    println!(\"{text}\");\n}"
+      }
+    ],
+    "answer": "keep-outside",
+    "explanation": {
+      "ja": "`s` が内側のブロックで破棄されるため、`text` に代入した参照は `println!` まで生き残れない。`s` をブロックの外で宣言する修正だけが、借用先の寿命を `text` の使用位置より長くする。",
+      "en": "`s` is dropped at the end of the inner block, so the reference stored in `text` cannot survive until `println!`. Only declaring `s` outside the block makes the referent outlive the use of `text`."
+    },
+    "why": {
+      "ja": "`let mut text` にしても参照先の寿命は変わらない。`s.clone()` の結果への参照は一時値への参照になり、文の終わりで破棄されて E0716 になる。",
+      "en": "Making `text` mutable does not change the referent's lifetime. A reference to `s.clone()` borrows a temporary that is dropped at the end of the statement, producing E0716."
+    },
+    "pitfall": {
+      "ja": "参照を保持する変数の可変性と、参照先データの寿命は別問題。`mut` を付けてもダングリング参照は作れない。",
+      "en": "Mutability of the variable holding a reference is unrelated to the lifetime of the referent. Adding `mut` never permits a dangling reference."
+    },
+    "references": [
+      {
+        "label": "Rust Error E0597",
+        "url": "https://doc.rust-lang.org/error_codes/E0597.html"
+      },
+      {
+        "label": "The Rust Book: Validating References with Lifetimes",
+        "url": "https://doc.rust-lang.org/book/ch10-03-lifetime-syntax.html"
+      }
+    ],
+    "diagnostic": {
+      "code": "E0597",
+      "message": "`s` does not live long enough"
+    }
+  }
+]

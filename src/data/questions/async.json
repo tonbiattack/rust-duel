@@ -1,0 +1,213 @@
+[
+  {
+    "id": "async-fn-future-creation",
+    "category": "async",
+    "difficulty": "beginner",
+    "kind": "compile",
+    "code": "async fn greeting() -> &'static str {\n    \"hello\"\n}\n\nfn main() {\n    let fut = greeting();\n    let _size = std::mem::size_of_val(&fut);\n}",
+    "compiles": true,
+    "errorCode": null,
+    "explanation": {
+      "ja": "`async fn` を呼ぶと、関数本体はまだ実行されず、`Future` を実装した匿名の値が返る。`greeting()` はその Future を返し、`&fut` でそのサイズを取得できる。実行には `.await` やエグゼキュータが必要だが、生成だけならコンパイルが通る。",
+      "en": "Calling an `async fn` does not run its body yet; it returns an anonymous value implementing `Future`. `greeting()` returns that future, and `&fut` lets us query its size. Polling requires `.await` or an executor, but creating the future alone compiles."
+    },
+    "why": {
+      "ja": "`async fn f() -> T` は呼び出し時に `impl Future<Output = T>` を返す関数として扱われる。戻り値型 `&'static str` は Future の `Output` になる。",
+      "en": "`async fn f() -> T` is treated as a function that returns `impl Future<Output = T>` when called. The declared `&'static str` becomes the future's `Output`."
+    },
+    "pitfall": {
+      "ja": "`async fn` を呼んだだけでは中身は動かない。`async` は実行機構を提供しないので、`main` で結果を得るには `block_on` などが必要だが、それらは標準ライブラリには含まれない。",
+      "en": "Calling an `async fn` does not execute its body. `async` provides no runtime, so getting a result in `main` needs something like `block_on`, which is not in the standard library."
+    },
+    "references": [
+      {
+        "label": "The Rust Book: Futures and the Async Syntax",
+        "url": "https://doc.rust-lang.org/book/ch17-01-futures-and-syntax.html"
+      },
+      {
+        "label": "Rust Reference: Async functions",
+        "url": "https://doc.rust-lang.org/reference/items/functions.html#async-functions"
+      }
+    ]
+  },
+  {
+    "id": "async-await-in-non-async",
+    "category": "async",
+    "difficulty": "intermediate",
+    "kind": "error-cause",
+    "code": "async fn value() -> i32 {\n    7\n}\n\nfn main() {\n    let v = value().await;\n    println!(\"{v}\");\n}",
+    "compiles": false,
+    "errorCode": "E0728",
+    "choices": [
+      {
+        "id": "await-outside-async",
+        "label": {
+          "ja": "`.await` を `async` ではない `fn main` の中で使っている",
+          "en": "`.await` is used inside the non-`async` function `main`"
+        }
+      },
+      {
+        "id": "value-not-send",
+        "label": {
+          "ja": "`value()` が返す Future は `Send` ではない",
+          "en": "The future returned by `value()` is not `Send`"
+        }
+      },
+      {
+        "id": "future-not-debug",
+        "label": {
+          "ja": "`Future` は `Debug` を実装していないので `println!` が使えない",
+          "en": "`Future` does not implement `Debug`, so `println!` cannot be used"
+        }
+      }
+    ],
+    "answer": "await-outside-async",
+    "explanation": {
+      "ja": "`.await` は `async fn` や `async` ブロックの中でしか使えない。`main` は通常の関数なので、`value().await` は E0728 になる。",
+      "en": "`.await` can only be used inside an `async fn` or an `async` block. `main` is an ordinary function, so `value().await` triggers E0728."
+    },
+    "why": {
+      "ja": "`.await` は非同期処理を待つ構文で、呼び出し側の関数も非同期でなければ意味を持たない。`main` 自体を `async fn main()` にすると、今度はエグゼキュータが別に必要になる。",
+      "en": "`.await` suspends until an asynchronous operation completes, which only makes sense when the caller is itself asynchronous. Making `main` an `async fn main()` would then require an executor."
+    },
+    "pitfall": {
+      "ja": "`async fn main()` はコンパイルできるが、標準ライブラリだけでは実行時に Future を走らせる手段がない。コンパイル検証では `main` は同期のままにしておく。",
+      "en": "`async fn main()` compiles, but with only the standard library there is no way to drive the future at runtime. Keep `main` synchronous for compile-only checks."
+    },
+    "references": [
+      {
+        "label": "Rust Error E0728",
+        "url": "https://doc.rust-lang.org/error_codes/E0728.html"
+      },
+      {
+        "label": "The Rust Book: Futures and the Async Syntax",
+        "url": "https://doc.rust-lang.org/book/ch17-01-futures-and-syntax.html"
+      }
+    ],
+    "diagnostic": {
+      "code": "E0728",
+      "message": "`await` is only allowed inside `async` functions and blocks"
+    }
+  },
+  {
+    "id": "async-return-branch-mismatch",
+    "category": "async",
+    "difficulty": "intermediate",
+    "kind": "error-cause",
+    "code": "async fn choose(flag: bool) -> i32 {\n    if flag {\n        1\n    } else {\n        \"zero\"\n    }\n}\n\nfn main() {\n    let _fut = choose(true);\n}",
+    "compiles": false,
+    "errorCode": "E0308",
+    "choices": [
+      {
+        "id": "branch-type-mismatch",
+        "label": {
+          "ja": "`if` の枝が `i32` と `&str` を返しており、`async fn` の戻り値型 `i32` と合わない",
+          "en": "The `if` branches return `i32` and `&str`, which do not match the `async fn` return type `i32`"
+        }
+      },
+      {
+        "id": "missing-await",
+        "label": {
+          "ja": "`main` で `choose(true)` を `.await` していない",
+          "en": "`choose(true)` is not `.await`ed in `main`"
+        }
+      },
+      {
+        "id": "async-requires-too-many-args",
+        "label": {
+          "ja": "`async fn` は引数を1つしか受け取れない",
+          "en": "An `async fn` can accept only one argument"
+        }
+      }
+    ],
+    "answer": "branch-type-mismatch",
+    "explanation": {
+      "ja": "`async fn` の戻り値型は Future の `Output` になる。関数本体の `if` の `else` 側が `&str` を返しており、`i32` と一致しないので E0308 になる。",
+      "en": "The `async fn` return type becomes the future's `Output`. The `else` branch of the `if` returns `&str`, which does not match `i32`, so E0308 is reported."
+    },
+    "why": {
+      "ja": "`async fn` の中でも通常の関数と同じ型チェックが働く。両方の枝を `i32` にそろえれば、Future の `Output` は `i32` で確定する。",
+      "en": "Normal type checking applies inside an `async fn` too. Making both branches `i32` fixes the future's `Output` as `i32`."
+    },
+    "pitfall": {
+      "ja": "`async` ブロックでも同じように、ブロック全体の値の型が1つに定まる必要がある。分岐ごとに型が違うと E0308 になる。",
+      "en": "The same applies to an `async` block: the whole block must produce a single type. Differing branch types cause E0308."
+    },
+    "references": [
+      {
+        "label": "Rust Error E0308",
+        "url": "https://doc.rust-lang.org/error_codes/E0308.html"
+      },
+      {
+        "label": "The Rust Book: Futures and the Async Syntax",
+        "url": "https://doc.rust-lang.org/book/ch17-01-futures-and-syntax.html"
+      }
+    ],
+    "diagnostic": {
+      "code": "E0308",
+      "message": "mismatched types"
+    }
+  },
+  {
+    "id": "async-manual-future-impl",
+    "category": "async",
+    "difficulty": "advanced",
+    "kind": "compile",
+    "code": "use std::future::Future;\nuse std::pin::Pin;\nuse std::task::{Context, Poll};\n\nstruct Ready(i32);\n\nimpl Future for Ready {\n    type Output = i32;\n\n    fn poll(self: Pin<&mut Self>, _cx: &mut Context<'_>) -> Poll<i32> {\n        Poll::Ready(self.0)\n    }\n}\n\nfn main() {\n    let _r = Ready(5);\n}",
+    "compiles": true,
+    "errorCode": null,
+    "explanation": {
+      "ja": "`Future` は `Output` 型と `poll` メソッドを持つトレイト。`Ready` は常に `Poll::Ready(self.0)` を返す最小の Future で、`Pin<&mut Self>` と `Context` を受け取る正しいシグネチャで実装している。",
+      "en": "`Future` is a trait with an `Output` type and a `poll` method. `Ready` is a minimal future that always returns `Poll::Ready(self.0)`, implemented with the correct signature taking `Pin<&mut Self>` and `Context`."
+    },
+    "why": {
+      "ja": "`async fn` は内部的にこの `Future` トレイトを実装した状態機械に変換される。手書きの `poll` では、完了したら `Poll::Ready(value)`、まだなら `Poll::Pending` を返す。",
+      "en": "An `async fn` is internally compiled into a state machine implementing this `Future` trait. A manual `poll` returns `Poll::Ready(value)` when done or `Poll::Pending` while waiting."
+    },
+    "pitfall": {
+      "ja": "`Ready` が `Unpin` なので `self.0` に触れられる。`!Unpin` な Future で中身を `Pin` 越しに操作するには `unsafe` が必要になる。",
+      "en": "`Ready` is `Unpin`, which allows accessing `self.0`. For a `!Unpin` future, accessing fields through `Pin` requires `unsafe`."
+    },
+    "references": [
+      {
+        "label": "std::future::Future",
+        "url": "https://doc.rust-lang.org/std/future/trait.Future.html"
+      },
+      {
+        "label": "The Rust Book: Futures and the Async Syntax",
+        "url": "https://doc.rust-lang.org/book/ch17-01-futures-and-syntax.html"
+      }
+    ]
+  },
+  {
+    "id": "async-await-chain",
+    "category": "async",
+    "difficulty": "advanced",
+    "kind": "compile",
+    "code": "async fn double(x: i32) -> i32 {\n    x * 2\n}\n\nasync fn compute() -> i32 {\n    let a = double(3).await;\n    double(a).await\n}\n\nfn main() {\n    let _fut = compute();\n}",
+    "compiles": true,
+    "errorCode": null,
+    "explanation": {
+      "ja": "`async fn` 内では `.await` を使って他の Future の完了を待てる。`double(3).await` は `6` を返し、その結果を再び `double` に渡して `12` を返す Future になる。ここでは Future を生成するだけで、実行はしていない。",
+      "en": "Inside an `async fn`, `.await` waits for another future to complete. `double(3).await` yields `6`, which is passed to `double` again to produce a future that resolves to `12`. Here only the future is created; it is not run."
+    },
+    "why": {
+      "ja": "`.await` は呼び出し元の Future を状態機械として中断・再開する。`compute()` は複数の `double` Future を順に待つ状態機械になり、その `Output` は `i32` になる。",
+      "en": "`.await` turns the caller's future into a state machine that can suspend and resume. `compute()` becomes a state machine awaiting two `double` futures in sequence, with `Output = i32`."
+    },
+    "pitfall": {
+      "ja": "`.await` を連鎖させても、エグゼキュータがないと Future は進まない。標準ライブラリのコンパイル検証では、Future の生成と型の整合だけを確認する。",
+      "en": "Chaining `.await` still requires an executor to make progress. Standard-library compile checks only verify future creation and type correctness."
+    },
+    "references": [
+      {
+        "label": "The Rust Book: Futures and the Async Syntax",
+        "url": "https://doc.rust-lang.org/book/ch17-01-futures-and-syntax.html"
+      },
+      {
+        "label": "Rust Reference: Await expressions",
+        "url": "https://doc.rust-lang.org/reference/expressions/await-expr.html"
+      }
+    ]
+  }
+]

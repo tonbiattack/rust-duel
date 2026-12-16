@@ -1,0 +1,412 @@
+[
+  {
+    "id": "patterns-match-nonexhaustive",
+    "category": "patterns",
+    "difficulty": "beginner",
+    "kind": "error-cause",
+    "code": "#[derive(Debug)]\nenum Signal {\n    Red,\n    Yellow,\n    Green,\n}\n\nfn main() {\n    for signal in [Signal::Red, Signal::Yellow, Signal::Green] {\n        let action = match signal {\n            Signal::Red => \"stop\",\n            Signal::Green => \"go\",\n        };\n        println!(\"{action}\");\n    }\n}",
+    "compiles": false,
+    "errorCode": "E0004",
+    "choices": [
+      {
+        "id": "missing-yellow-arm",
+        "label": {
+          "ja": "`match` が `Signal::Yellow` の分岐を覆っていない",
+          "en": "The `match` does not cover the `Signal::Yellow` case"
+        }
+      },
+      {
+        "id": "enum-needs-debug",
+        "label": {
+          "ja": "`Signal` に `Debug` の derive が必要",
+          "en": "`Signal` needs `#[derive(Debug)]`"
+        }
+      },
+      {
+        "id": "arm-type-mismatch",
+        "label": {
+          "ja": "2つのアームの型が揃っていない",
+          "en": "The two arms do not have the same type"
+        }
+      }
+    ],
+    "answer": "missing-yellow-arm",
+    "explanation": {
+      "ja": "`match` は取り得る値をすべて覆う必要がある。`Signal` には `Red`・`Yellow`・`Green` の3つの値があるが、`Signal::Yellow` に当たるアームがないので E0004（non-exhaustive patterns: `Signal::Yellow` not covered）になる。",
+      "en": "A `match` must cover every possible value. `Signal` has three values (`Red`, `Yellow`, and `Green`), but no arm handles `Signal::Yellow`, producing E0004 (non-exhaustive patterns: `Signal::Yellow` not covered)."
+    },
+    "why": {
+      "ja": "`Signal::Yellow => \"slow\",` のアームを追加するか、`_ => ` で残りをまとめて受ける。列挙型の全変種を明示すると、将来の変種追加をコンパイラが検出できる。",
+      "en": "Add an arm such as `Signal::Yellow => \"slow\",` or catch the rest with `_ => `. Listing all enum variants lets the compiler detect when a variant is added later."
+    },
+    "pitfall": {
+      "ja": "`_` や変数束縛のアームは残りを吸収するが、意図しない値まで飲み込むことがある。網羅性をコンパイラに確かめさせたいときは全変種を明示する。",
+      "en": "An arm with `_` or a variable binding absorbs the rest, which can silently capture unintended values. List every variant when you want the compiler to check exhaustiveness."
+    },
+    "references": [
+      {
+        "label": "Rust Error E0004",
+        "url": "https://doc.rust-lang.org/error_codes/E0004.html"
+      },
+      {
+        "label": "The Rust Reference: Patterns",
+        "url": "https://doc.rust-lang.org/reference/patterns.html"
+      }
+    ],
+    "diagnostic": {
+      "code": "E0004",
+      "message": "non-exhaustive patterns: `Signal::Yellow` not covered"
+    }
+  },
+  {
+    "id": "patterns-match-move",
+    "category": "patterns",
+    "difficulty": "intermediate",
+    "kind": "compile",
+    "code": "fn main() {\n    let name = String::from(\"Rust\");\n    match name {\n        n => println!(\"{n}\"),\n    }\n    println!(\"len={}\", name.len());\n}",
+    "compiles": false,
+    "errorCode": "E0382",
+    "explanation": {
+      "ja": "`match name` は `name` の所有権を match に移す。アームの `n` は値を束縛してムーブするため、`match` の後で `name` を使うと E0382（use of moved value）になる。",
+      "en": "`match name` moves ownership of `name` into the match. The arm `n` binds the value by move, so using `name` after the match produces E0382 (use of moved value)."
+    },
+    "why": {
+      "ja": "ムーブさせたくない場合は `match &name` で参照をマッチさせる。あるいは `match name { ref n => ... }` として借用で束縛する。",
+      "en": "To avoid moving, match a reference with `match &name`, or bind by reference with `match name { ref n => ... }`."
+    },
+    "pitfall": {
+      "ja": "`String` のように `Copy` でない型は、パターンで値を束縛するだけでムーブが起きる。`&` を付け忘れると match の後で元の変数が使えなくなる。",
+      "en": "For non-`Copy` types like `String`, binding the value in a pattern causes a move. Forgetting `&` makes the original variable unavailable after the match."
+    },
+    "references": [
+      {
+        "label": "Rust Error E0382",
+        "url": "https://doc.rust-lang.org/error_codes/E0382.html"
+      },
+      {
+        "label": "The Rust Reference: Patterns",
+        "url": "https://doc.rust-lang.org/reference/patterns.html"
+      }
+    ],
+    "diagnostic": {
+      "code": "E0382",
+      "message": "borrow of moved value: `name`"
+    }
+  },
+  {
+    "id": "patterns-refutable-let-fix",
+    "category": "patterns",
+    "difficulty": "beginner",
+    "kind": "fix-choice",
+    "code": "fn main() {\n    let opt = Some(7);\n    let Some(v) = opt;\n    println!(\"{v}\");\n}",
+    "compiles": false,
+    "errorCode": "E0005",
+    "choices": [
+      {
+        "id": "if-let-some",
+        "label": {
+          "ja": "`if let Some(v) = opt` で `None` の場合を扱う",
+          "en": "Handle the `None` case with `if let Some(v) = opt`"
+        },
+        "code": "fn main() {\n    let opt = Some(7);\n    if let Some(v) = opt {\n        println!(\"{v}\");\n    }\n}"
+      },
+      {
+        "id": "let-some-literal",
+        "label": {
+          "ja": "値側も `Some(7)` にして `let Some(v) = Some(7);` と書く",
+          "en": "Write the value as a literal: `let Some(v) = Some(7);`"
+        },
+        "code": "fn main() {\n    let Some(v) = Some(7);\n    println!(\"{v}\");\n}"
+      },
+      {
+        "id": "let-some-ref",
+        "label": {
+          "ja": "借用にして `let Some(v) = &opt;` と書く",
+          "en": "Borrow it: `let Some(v) = &opt;`"
+        },
+        "code": "fn main() {\n    let opt = Some(7);\n    let Some(v) = &opt;\n    println!(\"{v}\");\n}"
+      }
+    ],
+    "answer": "if-let-some",
+    "explanation": {
+      "ja": "`let Some(v) = opt;` は `Some` でもあり `None` でもあり得るパターンを `let` で束縛しているため、`None` の場合を表現できない。これは E0005（refutable pattern in local binding）になる。",
+      "en": "`let Some(v) = opt;` binds a pattern that could be either `Some` or `None` with `let`, which cannot handle the `None` case. This is E0005 (refutable pattern in local binding)."
+    },
+    "why": {
+      "ja": "`let` は常に成立する反駁不能なパターンだけを許す。`if let` や `match`、`let ... else` を使えば、`None` の場合を明示的に扱える。",
+      "en": "`let` allows only irrefutable patterns that always match. Use `if let`, `match`, or `let ... else` to handle the `None` case explicitly."
+    },
+    "pitfall": {
+      "ja": "値がたまたま `Some(7)` でも、`Some` パターン自体は反駁可能なので `let Some(v) = Some(7);` も E0005 になる。`&opt` をマッチさせても反駁可能性は変わらない。",
+      "en": "Even if the value happens to be `Some(7)`, the `Some` pattern is refutable, so `let Some(v) = Some(7);` also gives E0005. Matching `&opt` does not change refutability either."
+    },
+    "references": [
+      {
+        "label": "Rust Error E0005",
+        "url": "https://doc.rust-lang.org/error_codes/E0005.html"
+      },
+      {
+        "label": "The Rust Book: Refutability: Whether a Pattern Might Fail to Match",
+        "url": "https://doc.rust-lang.org/book/ch19-02-refutability.html"
+      }
+    ],
+    "diagnostic": {
+      "code": "E0005",
+      "message": "refutable pattern in local binding"
+    }
+  },
+  {
+    "id": "patterns-at-binding-output",
+    "category": "patterns",
+    "difficulty": "beginner",
+    "kind": "output",
+    "code": "fn main() {\n    for n in [1, 4, 7] {\n        let label = match n {\n            x @ 1..=5 => format!(\"small:{x}\"),\n            x => format!(\"large:{x}\"),\n        };\n        println!(\"{label}\");\n    }\n}",
+    "compiles": true,
+    "errorCode": null,
+    "expectedOutput": "small:1\nsmall:4\nlarge:7\n",
+    "choices": [
+      {
+        "id": "out-small-small-large",
+        "label": {
+          "ja": "small:1 / small:4 / large:7",
+          "en": "small:1 / small:4 / large:7"
+        }
+      },
+      {
+        "id": "out-large-all",
+        "label": {
+          "ja": "large:1 / large:4 / large:7",
+          "en": "large:1 / large:4 / large:7"
+        }
+      },
+      {
+        "id": "out-small-all",
+        "label": {
+          "ja": "small:1 / small:4 / small:7",
+          "en": "small:1 / small:4 / small:7"
+        }
+      }
+    ],
+    "answer": "out-small-small-large",
+    "explanation": {
+      "ja": "`x @ 1..=5` は値が 1 以上 5 以下ならマッチし、その値を `x` に束縛する。1 と 4 は `small:`、7 は範囲外なので 2 番目の `x` アームで `large:` になる。",
+      "en": "`x @ 1..=5` matches when the value is between 1 and 5 inclusive and binds that value to `x`. 1 and 4 match `small:`, while 7 falls outside and reaches the second `x` arm to print `large:`."
+    },
+    "why": {
+      "ja": "`@` 束縛はパターン全体にマッチした値を名前で使えるようにする。`1..=5` は両端を含む範囲パターン。",
+      "en": "An `@` binding names the value matched by the whole sub-pattern. `1..=5` is a range pattern with both endpoints inclusive."
+    },
+    "pitfall": {
+      "ja": "`@` 束縛の名前は値そのものを受け取る。`1..=5` のように範囲を書いても、`x` には判定に使った値が束縛される。",
+      "en": "An `@` binding receives the value itself. Even with a range like `1..=5`, `x` is bound to the value being tested."
+    },
+    "references": [
+      {
+        "label": "The Rust Book: Pattern Syntax",
+        "url": "https://doc.rust-lang.org/book/ch19-03-pattern-syntax.html"
+      },
+      {
+        "label": "The Rust Reference: Patterns",
+        "url": "https://doc.rust-lang.org/reference/patterns.html"
+      }
+    ]
+  },
+  {
+    "id": "patterns-slice-display-bound",
+    "category": "patterns",
+    "difficulty": "intermediate",
+    "kind": "compile",
+    "code": "struct Item;\n\nfn main() {\n    let items = [Item, Item];\n    match &items[..] {\n        [first, .., last] => {\n            let _ = last;\n            println!(\"{first}\");\n        }\n        _ => {}\n    }\n}",
+    "compiles": false,
+    "errorCode": "E0277",
+    "explanation": {
+      "ja": "`&items[..]` は `&[Item]` なので、スライスパターン `[first, .., last]` の `first` は `&Item` になる。`println!(\"{first}\")` の `{}` は `Item` に `Display` を要求するが、`Item` は `Display` を実装していないため E0277 になる。",
+      "en": "`&items[..]` is `&[Item]`, so in the slice pattern `[first, .., last]`, `first` binds as `&Item`. The `{}` in `println!(\"{first}\")` requires `Item: Display`, but `Item` does not implement `Display`, producing E0277."
+    },
+    "why": {
+      "ja": "パターン自体は `[first, .., last]` と `_` で網羅的になっている。問題はパターンではなく、束縛した `first` を `{}` で表示しようとした点にある。`Item` に `Display` を手動実装するか、`#[derive(Debug)]` を付けて `{:?}` を使う。",
+      "en": "The pattern itself is exhaustive with `[first, .., last]` and `_`. The problem is not the pattern but formatting the bound `first` with `{}`. Implement `Display` for `Item` manually, or add `#[derive(Debug)]` and use `{:?}`."
+    },
+    "pitfall": {
+      "ja": "`[first, .., last]` の `..` は間の要素を無視する。要素数が 0 や 1 のスライスは `[first, .., last]` にマッチしないので、`_` などの補完アームが必要になる。",
+      "en": "The `..` in `[first, .., last]` ignores the elements in between. Slices of length 0 or 1 do not match `[first, .., last]`, so a catch-all arm such as `_` is required."
+    },
+    "references": [
+      {
+        "label": "Rust Error E0277",
+        "url": "https://doc.rust-lang.org/error_codes/E0277.html"
+      },
+      {
+        "label": "The Rust Reference: Patterns",
+        "url": "https://doc.rust-lang.org/reference/patterns.html"
+      },
+      {
+        "label": "Display trait",
+        "url": "https://doc.rust-lang.org/std/fmt/trait.Display.html"
+      }
+    ]
+  },
+  {
+    "id": "patterns-if-let-ref-option",
+    "category": "patterns",
+    "difficulty": "intermediate",
+    "kind": "compile",
+    "code": "fn main() {\n    let maybe = Some(String::from(\"rust\"));\n    let borrowed = &maybe;\n    if let Some(word) = borrowed {\n        println!(\"{} {}\", word.len(), maybe.is_some());\n    }\n}",
+    "compiles": true,
+    "errorCode": null,
+    "explanation": {
+      "ja": "`borrowed` は `&Option<String>`。`if let Some(word) = borrowed` と書くと、マッチエルゴノミクスにより `word` は `&String` になる。`maybe` の中身をムーブせずに参照のまま調べているので、`maybe.is_some()` も引き続き使える。",
+      "en": "`borrowed` has type `&Option<String>`. With `if let Some(word) = borrowed`, match ergonomics bind `word` as `&String`. The contents of `maybe` are inspected by reference without being moved, so `maybe.is_some()` can still be used."
+    },
+    "why": {
+      "ja": "参照をマッチングすると、各束縛は既定で参照のままになる。所有権を取りたい場合は `if let Some(word) = maybe` のように値を直接マッチさせる。",
+      "en": "When matching a reference, each binding stays a reference by default. To take ownership, match the value directly with `if let Some(word) = maybe`."
+    },
+    "pitfall": {
+      "ja": "`word` を `String` だと思って `word.into_bytes()` のような所有権を消費するメソッドを呼ぶと、`&String` には存在せずエラーになる。参照として扱うか、`word.clone()` を使う。",
+      "en": "Treating `word` as an owned `String` and calling a consuming method such as `word.into_bytes()` fails on `&String`. Treat it as a reference or use `word.clone()`."
+    },
+    "references": [
+      {
+        "label": "The Rust Reference: Patterns",
+        "url": "https://doc.rust-lang.org/reference/patterns.html"
+      },
+      {
+        "label": "The Rust Book: Pattern Syntax",
+        "url": "https://doc.rust-lang.org/book/ch19-03-pattern-syntax.html"
+      }
+    ]
+  },
+  {
+    "id": "patterns-or-pattern-guard",
+    "category": "patterns",
+    "difficulty": "intermediate",
+    "kind": "compile",
+    "code": "fn classify(n: i32) -> &'static str {\n    match n {\n        0 | 1 => \"tiny\",\n        n if n < 0 => \"negative\",\n        _ => \"big\",\n    }\n}\n\nfn main() {\n    println!(\"{} {}\", classify(-1), classify(9));\n    println!(\"{}\", matches!(classify(1), \"tiny\"));\n    println!(\"{}\", matches!(-3, n if n < 0));\n}",
+    "compiles": true,
+    "errorCode": null,
+    "explanation": {
+      "ja": "`0 | 1` は or パターンで 0 または 1 にマッチする。`n if n < 0` はパターンにマッチした値を `n` に束縛し、ガード条件が真のときだけアームを選ぶ。`_` が残りを覆うので網羅的になっている。`matches!` マクロは同じパターン構文を使い、一致するかを `bool` で返す。",
+      "en": "`0 | 1` is an or-pattern matching 0 or 1. `n if n < 0` binds the matched value to `n` and selects the arm only when the guard is true. `_` covers the rest, so the match is exhaustive. The `matches!` macro uses the same pattern syntax and returns whether the value matches as a `bool`."
+    },
+    "why": {
+      "ja": "or パターンは複数の値に同じ処理をまとめるときに使う。ガードはパターンだけでは表せない条件を追加する。`matches!(classify(1), \"tiny\")` は `true`、`matches!(-3, n if n < 0)` も `true` になる。",
+      "en": "Or-patterns group several values under one arm. A guard adds a condition that a pattern alone cannot express. `matches!(classify(1), \"tiny\")` is `true`, and `matches!(-3, n if n < 0)` is also `true`."
+    },
+    "pitfall": {
+      "ja": "ガード付きのアームは網羅性の判定に数えられないことがある。`if` 付きのアームだけに頼らず、`_` などの取りこぼしを防ぐアームを用意する。",
+      "en": "Arms with guards do not count toward exhaustiveness in all cases. Do not rely on guarded arms alone; keep a catch-all such as `_` to cover remaining values."
+    },
+    "references": [
+      {
+        "label": "The Rust Book: Pattern Syntax",
+        "url": "https://doc.rust-lang.org/book/ch19-03-pattern-syntax.html"
+      },
+      {
+        "label": "The Rust Reference: Patterns",
+        "url": "https://doc.rust-lang.org/reference/patterns.html"
+      },
+      {
+        "label": "matches! macro",
+        "url": "https://doc.rust-lang.org/std/macro.matches.html"
+      }
+    ]
+  },
+  {
+    "id": "patterns-let-else-tuple",
+    "category": "patterns",
+    "difficulty": "beginner",
+    "kind": "compile",
+    "code": "fn main() {\n    let values = (Some(5), \"ok\");\n    let (Some(value), status) = values else {\n        return;\n    };\n    println!(\"{value} {status}\");\n    let second = (Some(2), \"done\");\n    let (Some(value), status) = second else {\n        unreachable!();\n    };\n    println!(\"{value} {status}\");\n}",
+    "compiles": true,
+    "errorCode": null,
+    "explanation": {
+      "ja": "`let ... else` は反駁可能なパターンを束縛できる。タプル `(Some(value), status)` のうち `Some` がマッチすれば `value` と `status` が束縛され、`None` なら `else` ブロックの `return` が実行される。ここでは `Some(5)` なので `5 ok` と出力される。",
+      "en": "`let ... else` allows a refutable pattern. If the `Some` part of the tuple pattern `(Some(value), status)` matches, both bindings are created; otherwise the `else` block's `return` runs. Here the value is `Some(5)`, so it prints `5 ok`."
+    },
+    "why": {
+      "ja": "`let ... else` の `else` ブロックは発散する（`return`・`panic!`・`break` など）必要がある。通常の束縛と同じ構文で、失敗時の処理を1か所に書ける。",
+      "en": "The `else` block of `let ... else` must diverge (`return`, `panic!`, `break`, etc.). It keeps the normal binding syntax while placing failure handling in one place."
+    },
+    "pitfall": {
+      "ja": "`else` ブロックが値を返すだけで発散しないとコンパイルエラーになる。`return` や `panic!` で脱出させる。",
+      "en": "If the `else` block returns a value without diverging, compilation fails. Exit via `return` or `panic!`."
+    },
+    "references": [
+      {
+        "label": "The Rust Reference: Patterns",
+        "url": "https://doc.rust-lang.org/reference/patterns.html"
+      },
+      {
+        "label": "The Rust Book: Refutability: Whether a Pattern Might Fail to Match",
+        "url": "https://doc.rust-lang.org/book/ch19-02-refutability.html"
+      }
+    ]
+  },
+  {
+    "id": "patterns-enum-destructure",
+    "category": "patterns",
+    "difficulty": "advanced",
+    "kind": "compile",
+    "code": "enum Shape {\n    Circle(f64),\n    Rect { w: f64, h: f64 },\n}\n\nfn area(shape: &Shape) -> f64 {\n    match shape {\n        Shape::Circle(r) => 3.14 * r * r,\n        Shape::Rect { w, h } => w * h,\n    }\n}\n\nfn main() {\n    let s = Shape::Rect { w: 2.0, h: 3.0 };\n    println!(\"{:.1}\", area(&s));\n    println!(\"{:.1}\", area(&Shape::Circle(1.0)));\n}",
+    "compiles": true,
+    "errorCode": null,
+    "explanation": {
+      "ja": "`&Shape` をマッチングすると、タプル変種 `Circle(r)` の `r` も構造体変種 `Rect { w, h }` の `w`・`h` も `&f64` になる。`&f64` 同士の乗算は標準ライブラリの演算実装でそのまま行えるため、`area(&s)` は `6.0` を返す。",
+      "en": "Matching `&Shape` makes `r` in the tuple variant `Circle(r)` and `w`/`h` in the struct variant `Rect { w, h }` all bind as `&f64`. Multiplication works directly on `&f64` via the standard library implementations, so `area(&s)` returns `6.0`."
+    },
+    "why": {
+      "ja": "列挙型の変種は、タプル形式でも構造体形式でもパターンで分解できる。参照をマッチングすれば中身をムーブせずに借用のまま取り出せる。",
+      "en": "Enum variants can be destructured with patterns in both tuple and struct forms. Matching a reference lets you extract the contents by reference without moving them."
+    },
+    "pitfall": {
+      "ja": "`shape` を参照ではなく値で受け取る `fn area(shape: Shape) -> f64` にすると、`main` 側で `s` をムーブしてしまい、`area` の後で `s` を使えなくなる。",
+      "en": "If `area` took `shape: Shape` by value instead of by reference, `main` would move `s` and could not use it after calling `area`."
+    },
+    "references": [
+      {
+        "label": "The Rust Reference: Patterns",
+        "url": "https://doc.rust-lang.org/reference/patterns.html"
+      },
+      {
+        "label": "The Rust Book: Pattern Syntax",
+        "url": "https://doc.rust-lang.org/book/ch19-03-pattern-syntax.html"
+      }
+    ]
+  },
+  {
+    "id": "patterns-arm-type-mismatch",
+    "category": "patterns",
+    "difficulty": "advanced",
+    "kind": "compile",
+    "code": "enum Event {\n    Key(u32),\n    Text(String),\n}\n\nfn handle(event: Event) -> u32 {\n    match event {\n        Event::Key(code) => code,\n        Event::Text(text) => text,\n    }\n}\n\nfn main() {\n    let _ = Event::Text(String::from(\"x\"));\n    println!(\"{}\", handle(Event::Key(1)));\n}",
+    "compiles": false,
+    "errorCode": "E0308",
+    "explanation": {
+      "ja": "`match` のすべてのアームは同じ型を返す必要がある。`Event::Key(code)` のアームは `u32` を返すが、`Event::Text(text)` のアームは `String` を返すため、E0308（mismatched types: expected `u32`, found `String`）になる。",
+      "en": "All arms of a `match` must return the same type. The `Event::Key(code)` arm returns `u32`, while the `Event::Text(text)` arm returns `String`, producing E0308 (mismatched types: expected `u32`, found `String`)."
+    },
+    "why": {
+      "ja": "`match` 全体の型は各アームの型から決まる。両方を `u32` に揃える（たとえば `Event::Text(text) => text.len() as u32`）か、返す型を両者で共通の型（例: `String`）にする必要がある。",
+      "en": "The type of an entire `match` is determined by its arm types. Make both arms `u32` (e.g., `Event::Text(text) => text.len() as u32`) or use a common type such as `String` for both."
+    },
+    "pitfall": {
+      "ja": "パターンが正しく網羅されていても、アームの戻り値の型が揃っていなければ E0308 になる。変種ごとに異なる型の値を取り出したときは変換を忘れない。",
+      "en": "Even when the patterns are exhaustive, mismatched arm types produce E0308. Remember to convert when each variant yields a different type."
+    },
+    "references": [
+      {
+        "label": "Rust Error E0308",
+        "url": "https://doc.rust-lang.org/error_codes/E0308.html"
+      },
+      {
+        "label": "The Rust Reference: Patterns",
+        "url": "https://doc.rust-lang.org/reference/patterns.html"
+      }
+    ],
+    "diagnostic": {
+      "code": "E0308",
+      "message": "`match` arms have incompatible types"
+    }
+  }
+]

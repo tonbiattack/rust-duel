@@ -1,0 +1,6 @@
+{
+  "channel": "1.100.0",
+  "rustc": "1.100.0 (0ef1bc386 2026-11-09)",
+  "edition": "2024",
+  "notes": "toolchain を更新するときは rust-toolchain.toml / このファイル / CI workflow の 3 か所を同じ値にそろえ、全問題を再検証する。"
+}

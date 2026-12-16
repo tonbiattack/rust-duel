@@ -1,0 +1,421 @@
+[
+  {
+    "id": "option-result-map-basic",
+    "category": "option-result",
+    "difficulty": "beginner",
+    "kind": "compile",
+    "code": "fn main() {\n    let x: Option<i32> = Some(3);\n    let y = x.map(|v| v * 2);\n    println!(\"{:?}\", y);\n}",
+    "compiles": true,
+    "errorCode": null,
+    "explanation": {
+      "ja": "`Option::map` は値が `Some` のときだけクロージャを適用し、結果を `Some` に包んで返す。`None` ならクロージャを呼ばずに `None` を返す。ここでは `Some(3)` が `Some(6)` になる。",
+      "en": "`Option::map` applies the closure only when the value is `Some` and wraps the result back in `Some`. On `None`, it skips the closure and returns `None`. Here `Some(3)` becomes `Some(6)`."
+    },
+    "why": {
+      "ja": "`Some` の中身を取り出さずに安全に変換できる。`Option` が持つ「値があるかないか」を保ったまま、中身だけを操作する。",
+      "en": "It transforms the contents safely without unwrapping, preserving the `Option`'s distinction between a present and an absent value."
+    },
+    "pitfall": {
+      "ja": "`map` は `Option` を返し続ける。中身の値そのものが欲しいなら `unwrap_or` などで取り出す必要がある。",
+      "en": "`map` still returns an `Option`. If you need the value itself, use `unwrap_or` or similar to extract it."
+    },
+    "references": [
+      {
+        "label": "The Rust Book: Defining an Enum",
+        "url": "https://doc.rust-lang.org/book/ch06-01-defining-an-enum.html"
+      },
+      {
+        "label": "Option::map",
+        "url": "https://doc.rust-lang.org/std/option/enum.Option.html#method.map"
+      }
+    ]
+  },
+  {
+    "id": "option-result-question-operator",
+    "category": "option-result",
+    "difficulty": "beginner",
+    "kind": "compile",
+    "code": "fn half(x: Option<i32>) -> Option<i32> {\n    let v = x?;\n    Some(v / 2)\n}\n\nfn main() {\n    println!(\"{:?}\", half(Some(8)));\n}",
+    "compiles": true,
+    "errorCode": null,
+    "explanation": {
+      "ja": "`?` は `None` のときにその場で `None` を返し、`Some(v)` のときは `v` を取り出す。ここでは `Some(8)` から `8` が取り出され、`Some(4)` が返る。",
+      "en": "`?` returns `None` early when the value is `None`, and extracts the inner value when it is `Some(v)`. Here `Some(8)` yields `8`, so the function returns `Some(4)`."
+    },
+    "why": {
+      "ja": "`?` は関数の戻り値の型を受け取る。この関数の戻り値は `Option<i32>` なので、`x?` は `None` なら早期リターンし、`Some` なら中身の `i32` になる。",
+      "en": "`?` follows the function's return type. Since this function returns `Option<i32>`, `x?` returns early on `None` and produces the inner `i32` on `Some`."
+    },
+    "pitfall": {
+      "ja": "`?` は戻り値型が `Option` なら `Option` に、`Result` なら `Result` にだけ使える。混在させるとコンパイルエラーになる。",
+      "en": "`?` is only usable with `Option` in a function returning `Option`, and with `Result` in a function returning `Result`. Mixing them causes a compile error."
+    },
+    "references": [
+      {
+        "label": "The Rust Book: Recoverable Errors with Result",
+        "url": "https://doc.rust-lang.org/book/ch09-02-recoverable-errors-with-result.html"
+      },
+      {
+        "label": "Option enum",
+        "url": "https://doc.rust-lang.org/std/option/enum.Option.html"
+      }
+    ]
+  },
+  {
+    "id": "option-result-unwrap-move",
+    "category": "option-result",
+    "difficulty": "beginner",
+    "kind": "error-cause",
+    "code": "fn main() {\n    let x = Some(String::from(\"hello\"));\n    let s = x.unwrap();\n    println!(\"{s} {x:?}\");\n}",
+    "compiles": false,
+    "errorCode": "E0382",
+    "choices": [
+      {
+        "id": "unwrap-moves-self",
+        "label": {
+          "ja": "`unwrap` が `self` を値で受け取り、`x` をムーブしている",
+          "en": "`unwrap` takes `self` by value and moves `x`"
+        }
+      },
+      {
+        "id": "unwrap-needs-copy",
+        "label": {
+          "ja": "`unwrap` は `Copy` 型にしか使えない",
+          "en": "`unwrap` only works on `Copy` types"
+        }
+      },
+      {
+        "id": "println-borrows-mut",
+        "label": {
+          "ja": "`println!` が `x` の可変借用を要求する",
+          "en": "`println!` requires a mutable borrow of `x`"
+        }
+      }
+    ],
+    "answer": "unwrap-moves-self",
+    "explanation": {
+      "ja": "`Option::unwrap` は `self` を値で受け取るため、`x.unwrap()` で `Option<String>` の所有権が消費される。ムーブ後も `x` を `println!` で使うとコンパイルエラーになる。",
+      "en": "`Option::unwrap` takes `self` by value, so `x.unwrap()` consumes the ownership of `Option<String>`. Using `x` in `println!` after the move is a compile error."
+    },
+    "why": {
+      "ja": "`x` を残したまま中身を取り出すには `x.as_ref().unwrap()` で参照を得るか、`x.clone().unwrap()` のように clone する。`Option<i32>` のように `Copy` な型ならコピーされるのでムーブしない。",
+      "en": "To extract the contents while keeping `x`, borrow with `x.as_ref().unwrap()` or clone with `x.clone().unwrap()`. For a `Copy` `Option<i32>`, the value is copied rather than moved."
+    },
+    "pitfall": {
+      "ja": "`unwrap` はムーブするメソッドだと覚えておく。`as_ref`/`as_mut` を挟めば所有権を移さずに参照を取れる。",
+      "en": "Remember that `unwrap` moves. Use `as_ref`/`as_mut` to obtain a reference without transferring ownership."
+    },
+    "references": [
+      {
+        "label": "Option::unwrap",
+        "url": "https://doc.rust-lang.org/std/option/enum.Option.html#method.unwrap"
+      },
+      {
+        "label": "Rust Error E0382",
+        "url": "https://doc.rust-lang.org/error_codes/E0382.html"
+      }
+    ],
+    "diagnostic": {
+      "code": "E0382",
+      "message": "borrow of moved value: `x`"
+    }
+  },
+  {
+    "id": "option-result-unwrap-or-output",
+    "category": "option-result",
+    "difficulty": "beginner",
+    "kind": "output",
+    "code": "fn main() {\n    let a: Option<i32> = None;\n    let b: Option<i32> = Some(5);\n    println!(\"{} {}\", a.unwrap_or(0), b.unwrap_or(0));\n}",
+    "compiles": true,
+    "errorCode": null,
+    "expectedOutput": "0 5\n",
+    "choices": [
+      {
+        "id": "out-0-5",
+        "label": {
+          "ja": "0 5",
+          "en": "0 5"
+        }
+      },
+      {
+        "id": "out-5-0",
+        "label": {
+          "ja": "5 0",
+          "en": "5 0"
+        }
+      },
+      {
+        "id": "out-nothing",
+        "label": {
+          "ja": "何も出力されない",
+          "en": "prints nothing"
+        }
+      }
+    ],
+    "answer": "out-0-5",
+    "explanation": {
+      "ja": "`unwrap_or` は `Some` なら中身を、`None` なら引数のデフォルト値を返す。`a` は `None` なので `0`、`b` は `Some(5)` なので `5` になる。",
+      "en": "`unwrap_or` returns the inner value for `Some` and the supplied default for `None`. `a` is `None`, so it yields `0`; `b` is `Some(5)`, so it yields `5`."
+    },
+    "why": {
+      "ja": "`unwrap()` と違い、`None` でも panic せずに既定値で処理を続けられる。",
+      "en": "Unlike `unwrap()`, it does not panic on `None` and continues with a default value."
+    },
+    "pitfall": {
+      "ja": "`unwrap_or` は引数を先に評価する。高コストなデフォルト値が必要なときは `unwrap_or_else` を使う。",
+      "en": "`unwrap_or` evaluates its argument eagerly. Use `unwrap_or_else` when the default is expensive to compute."
+    },
+    "references": [
+      {
+        "label": "Option::unwrap_or",
+        "url": "https://doc.rust-lang.org/std/option/enum.Option.html#method.unwrap_or"
+      },
+      {
+        "label": "The Rust Book: Defining an Enum",
+        "url": "https://doc.rust-lang.org/book/ch06-01-defining-an-enum.html"
+      }
+    ]
+  },
+  {
+    "id": "option-result-and-then",
+    "category": "option-result",
+    "difficulty": "intermediate",
+    "kind": "compile",
+    "code": "fn main() {\n    let x: Option<i32> = Some(10);\n    let y = x.and_then(|v| if v > 5 { Some(v * 2) } else { None });\n    println!(\"{:?}\", y);\n}",
+    "compiles": true,
+    "errorCode": null,
+    "explanation": {
+      "ja": "`and_then` は `Some` のときクロージャに値を渡し、そのクロージャが返す `Option` をそのまま結果にする。`10 > 5` なので `Some(20)` が返る。`None` のときはクロージャを呼ばず `None` を返す。",
+      "en": "`and_then` passes the inner value to the closure when it is `Some` and returns the `Option` the closure produces. Since `10 > 5`, the result is `Some(20)`. On `None`, it skips the closure and returns `None`."
+    },
+    "why": {
+      "ja": "`map` がクロージャの結果を `Some(...)` で包むのに対し、`and_then` はクロージャ側が `Option` を返す。条件付きで失敗しうる次の処理をつなぐときに使う。",
+      "en": "While `map` wraps the closure's result in `Some(...)`, `and_then` expects the closure itself to return an `Option`. It is used to chain a fallible next step."
+    },
+    "pitfall": {
+      "ja": "`map` のクロージャが `Option` を返すと `Some(Some(...))` のように二重になる。平坦化したいなら `and_then` を使う。",
+      "en": "If a `map` closure returns an `Option`, you get nested `Some(Some(...))`. Use `and_then` to flatten the result."
+    },
+    "references": [
+      {
+        "label": "Option::and_then",
+        "url": "https://doc.rust-lang.org/std/option/enum.Option.html#method.and_then"
+      },
+      {
+        "label": "Option::map",
+        "url": "https://doc.rust-lang.org/std/option/enum.Option.html#method.map"
+      }
+    ]
+  },
+  {
+    "id": "option-result-or-else",
+    "category": "option-result",
+    "difficulty": "intermediate",
+    "kind": "compile",
+    "code": "fn main() {\n    let x: Option<i32> = None;\n    let y = x.or_else(|| Some(9));\n    println!(\"{:?}\", y);\n}",
+    "compiles": true,
+    "errorCode": null,
+    "explanation": {
+      "ja": "`or_else` は `None` のときだけクロージャを呼び、その結果の `Option` を返す。`x` は `None` なので `Some(9)` が返る。`Some` ならクロージャを呼ばず元の値のまま。",
+      "en": "`or_else` calls the closure only on `None` and returns the resulting `Option`. Since `x` is `None`, it returns `Some(9)`. On `Some`, it returns the original value without calling the closure."
+    },
+    "why": {
+      "ja": "`or` が固定の代替値を返すのに対し、`or_else` は呼び出し時だけ別の処理で代替値を計算できる。",
+      "en": "While `or` returns a fixed alternative, `or_else` can compute the alternative lazily in a closure."
+    },
+    "pitfall": {
+      "ja": "`or_else` のクロージャは `Option` を返す必要がある。`unwrap_or_else` と混同しない。",
+      "en": "The `or_else` closure must return an `Option`. Do not confuse it with `unwrap_or_else`."
+    },
+    "references": [
+      {
+        "label": "Option::or_else",
+        "url": "https://doc.rust-lang.org/std/option/enum.Option.html#method.or_else"
+      },
+      {
+        "label": "Option enum",
+        "url": "https://doc.rust-lang.org/std/option/enum.Option.html"
+      }
+    ]
+  },
+  {
+    "id": "option-result-branch-type-mismatch",
+    "category": "option-result",
+    "difficulty": "intermediate",
+    "kind": "error-cause",
+    "code": "fn selection(flag: bool) -> Option<i32> {\n    if flag {\n        10\n    } else {\n        None\n    }\n}\n\nfn main() {\n    println!(\"{:?}\", selection(true));\n}",
+    "compiles": false,
+    "errorCode": "E0308",
+    "choices": [
+      {
+        "id": "missing-some",
+        "label": {
+          "ja": "`true` 側が `i32` のまま `Some` で包まれていない",
+          "en": "The `true` branch returns `i32` without wrapping it in `Some`"
+        }
+      },
+      {
+        "id": "none-wrong-type",
+        "label": {
+          "ja": "`None` は `Option<i32>` になれない",
+          "en": "`None` cannot be an `Option<i32>`"
+        }
+      },
+      {
+        "id": "i32-not-copy",
+        "label": {
+          "ja": "`i32` は `Copy` ではない",
+          "en": "`i32` is not `Copy`"
+        }
+      }
+    ],
+    "answer": "missing-some",
+    "explanation": {
+      "ja": "関数の戻り値は `Option<i32>` だが、`if` の `true` 側は `10`（`i32`）を返している。`else` 側の `None` は `Option<i32>` なので、分岐の型が一致せずコンパイルエラーになる。",
+      "en": "The function returns `Option<i32>`, but the `true` branch yields `10`, an `i32`. The `else` branch yields `None`, which is `Option<i32>`, so the branch types do not match and compilation fails."
+    },
+    "why": {
+      "ja": "`Some(10)` にすれば `true` 側も `Option<i32>` となり、型がそろう。",
+      "en": "Using `Some(10)` makes the `true` branch `Option<i32>` as well, so the types agree."
+    },
+    "pitfall": {
+      "ja": "`Some(v)` を返し忘れると、中身の型 `i32` と `Option<i32>` の不一致（E0308）になる。",
+      "en": "Forgetting `Some(v)` causes a mismatch (E0308) between the inner `i32` and `Option<i32>`."
+    },
+    "references": [
+      {
+        "label": "Rust Error E0308",
+        "url": "https://doc.rust-lang.org/error_codes/E0308.html"
+      },
+      {
+        "label": "Option enum",
+        "url": "https://doc.rust-lang.org/std/option/enum.Option.html"
+      }
+    ],
+    "diagnostic": {
+      "code": "E0308",
+      "message": "mismatched types"
+    }
+  },
+  {
+    "id": "option-result-collect-result",
+    "category": "option-result",
+    "difficulty": "intermediate",
+    "kind": "compile",
+    "code": "fn main() {\n    let words = [\"1\", \"2\", \"three\"];\n    let nums: Result<Vec<i32>, _> = words.iter().map(|w| w.parse::<i32>()).collect();\n    match nums {\n        Ok(v) => println!(\"{:?}\", v),\n        Err(e) => println!(\"err: {e}\"),\n    }\n}",
+    "compiles": true,
+    "errorCode": null,
+    "explanation": {
+      "ja": "`Iterator<Item = Result<i32, _>>` を `collect::<Result<Vec<i32>, _>>()` に渡すと、全要素が `Ok` なら `Ok(Vec<i32>)`、最初に失敗したならその `Err` を返す。ここでは `\"three\"` のパースが失敗するので `Err(ParseIntError)` になる。",
+      "en": "Collecting an `Iterator<Item = Result<i32, _>>` into `Result<Vec<i32>, _>` yields `Ok(Vec<i32>)` if every element is `Ok`, or the first `Err` otherwise. Here parsing `\"three\"` fails, so the result is `Err(ParseIntError)`."
+    },
+    "why": {
+      "ja": "`collect` が `Result` の `FromIterator` 実装を使い、エラーを1つに畳み込む。`?` で早期リターンするループを書かずにまとめて検証できる。",
+      "en": "`collect` uses the `FromIterator` implementation for `Result`, folding errors into one. It validates the whole collection without a manual loop with early returns."
+    },
+    "pitfall": {
+      "ja": "`collect` 先の型（`Vec<i32>` だけでなく `Result` であること）を明示しないと推論できないことがある。型注釈を付ける。",
+      "en": "The target of `collect` must be made explicit because inference cannot always tell that you want a `Result` rather than a `Vec`. Add a type annotation."
+    },
+    "references": [
+      {
+        "label": "Iterator::collect",
+        "url": "https://doc.rust-lang.org/std/iter/trait.Iterator.html#method.collect"
+      },
+      {
+        "label": "Result enum",
+        "url": "https://doc.rust-lang.org/std/result/enum.Result.html"
+      }
+    ]
+  },
+  {
+    "id": "option-result-let-else",
+    "category": "option-result",
+    "difficulty": "advanced",
+    "kind": "compile",
+    "code": "fn double(x: Option<i32>) -> i32 {\n    let Some(v) = x else {\n        return 0;\n    };\n    v * 2\n}\n\nfn main() {\n    println!(\"{}\", double(Some(4)));\n}",
+    "compiles": true,
+    "errorCode": null,
+    "explanation": {
+      "ja": "`let Some(v) = x else { ... };` は `x` が `Some` なら `v` に束縛し、`None` なら `else` ブロックを実行する。`else` は必ず `return` や `panic!` などで分岐を抜ける必要がある。",
+      "en": "`let Some(v) = x else { ... };` binds `v` when `x` is `Some` and runs the `else` block when it is `None`. The `else` block must diverge, for example with `return` or `panic!`."
+    },
+    "why": {
+      "ja": "`match` や `unwrap` を使わずに、成功パスの束縛と失敗時の早期リターンを1つの文で書ける。",
+      "en": "It expresses the success binding and the early exit for the failure case in one statement, without `match` or `unwrap`."
+    },
+    "pitfall": {
+      "ja": "`else` ブロックが値を返してしまうと、束縛 `v` の型が決まらずエラーになる。`return`/`panic!`/`continue` など発散する処理にする。",
+      "en": "If the `else` block yields a value instead of diverging, the type of the binding cannot be resolved. Use a diverging operation such as `return`, `panic!`, or `continue`."
+    },
+    "references": [
+      {
+        "label": "The Rust Reference: Let statements",
+        "url": "https://doc.rust-lang.org/reference/statements.html#let-statements"
+      },
+      {
+        "label": "Rust by Example: let-else",
+        "url": "https://doc.rust-lang.org/rust-by-example/flow_control/let_else.html"
+      }
+    ]
+  },
+  {
+    "id": "option-result-deref-move",
+    "category": "option-result",
+    "difficulty": "advanced",
+    "kind": "error-cause",
+    "code": "fn unwrap_string(x: &Option<String>) -> String {\n    *x.as_ref().unwrap()\n}\n\nfn main() {\n    let x = Some(String::from(\"hi\"));\n    println!(\"{}\", unwrap_string(&x));\n}",
+    "compiles": false,
+    "errorCode": "E0507",
+    "choices": [
+      {
+        "id": "move-out-shared",
+        "label": {
+          "ja": "共有参照 `&String` から `String` をムーブできない",
+          "en": "A `String` cannot be moved out of a shared reference `&String`"
+        }
+      },
+      {
+        "id": "string-not-deref",
+        "label": {
+          "ja": "`String` は `Deref` を実装していない",
+          "en": "`String` does not implement `Deref`"
+        }
+      },
+      {
+        "id": "as-ref-copies",
+        "label": {
+          "ja": "`as_ref()` が `String` をコピーして返す",
+          "en": "`as_ref()` returns a copy of the `String`"
+        }
+      }
+    ],
+    "answer": "move-out-shared",
+    "explanation": {
+      "ja": "`x.as_ref()` は `Option<&String>` を返し、`unwrap()` は参照 `&String` を返す。先頭の `*` で `String` を所有権ごと取り出そうとしているが、借用元は共有参照なのでムーブできずエラーになる。",
+      "en": "`x.as_ref()` returns `Option<&String>`, and `unwrap()` returns `&String`. The leading `*` tries to move the `String` out of that shared reference, which is not allowed and fails to compile."
+    },
+    "why": {
+      "ja": "参照から所有権を取り出すことはできない。新しい `String` が欲しいなら `x.as_ref().unwrap().clone()` か `x.clone().unwrap()` を使う。",
+      "en": "Ownership cannot be taken out of a reference. If you need an owned `String`, use `x.as_ref().unwrap().clone()` or `x.clone().unwrap()`."
+    },
+    "pitfall": {
+      "ja": "`Copy` 型なら `*` で参照からコピーできるが、`String` のような非 `Copy` 型はムーブが必要になり E0507 になる。",
+      "en": "For a `Copy` type, `*` copies out of the reference, but a non-`Copy` type like `String` would need to be moved and triggers E0507."
+    },
+    "references": [
+      {
+        "label": "Rust Error E0507",
+        "url": "https://doc.rust-lang.org/error_codes/E0507.html"
+      },
+      {
+        "label": "Option::as_ref",
+        "url": "https://doc.rust-lang.org/std/option/enum.Option.html#method.as_ref"
+      }
+    ],
+    "diagnostic": {
+      "code": "E0507",
+      "message": "cannot move out of a shared reference"
+    }
+  }
+]

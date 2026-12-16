@@ -1,0 +1,862 @@
+[
+  {
+    "id": "borrow-shared-two-refs",
+    "category": "borrow",
+    "difficulty": "beginner",
+    "kind": "compile",
+    "code": "fn main() {\n    let s = String::from(\"hello\");\n    let r1 = &s;\n    let r2 = &s;\n    println!(\"{r1} {r2}\");\n}",
+    "compiles": true,
+    "errorCode": null,
+    "explanation": {
+      "ja": "`&s` は共有借用（不変参照）で、同じ値に対して複数の共有借用を同時に作れる。`r1` と `r2` が両方生きている間も、`s` の内容を読み取れる。",
+      "en": "`&s` is a shared (immutable) borrow, and a value can have multiple shared borrows at the same time. Both `r1` and `r2` can read `s` while they are alive."
+    },
+    "why": {
+      "ja": "共有借用は読み取り専用なので、データ競合を起こさない。Rust は何個の共有借用が重なっても許す。",
+      "en": "Shared borrows are read-only, so they cannot cause data races. Rust allows any number of overlapping shared borrows."
+    },
+    "pitfall": {
+      "ja": "共有借用は複数同時に作れるが、その間は元の変数を書き換えられない。`&` が1つだけという誤解に注意する。",
+      "en": "Multiple shared borrows may coexist, but the original value cannot be mutated while they live. Do not mistake this for allowing only one `&` at a time."
+    },
+    "references": [
+      {
+        "label": "The Rust Book: References and Borrowing",
+        "url": "https://doc.rust-lang.org/book/ch04-02-references-and-borrowing.html"
+      },
+      {
+        "label": "Rust Reference: References and pointers",
+        "url": "https://doc.rust-lang.org/std/primitive.reference.html"
+      }
+    ],
+    "diagram": {
+      "title": {
+        "ja": "共有借用は同時に複数持てる",
+        "en": "Multiple shared borrows coexist"
+      },
+      "steps": [
+        {
+          "line": 2,
+          "states": {
+            "s": "alive"
+          },
+          "note": {
+            "ja": "String を生成し、s が所有する",
+            "en": "Create a String; s owns it"
+          }
+        },
+        {
+          "line": 3,
+          "states": {
+            "s": "borrowed",
+            "r1": "alive"
+          },
+          "note": {
+            "ja": "r1 が s を共有借用する",
+            "en": "r1 borrows s as shared"
+          }
+        },
+        {
+          "line": 4,
+          "states": {
+            "s": "borrowed",
+            "r1": "alive",
+            "r2": "alive"
+          },
+          "note": {
+            "ja": "共有借用は重ねられる。r2 も s を共有借用する",
+            "en": "Shared borrows may overlap; r2 also borrows s"
+          }
+        },
+        {
+          "line": 5,
+          "states": {
+            "s": "borrowed",
+            "r1": "alive",
+            "r2": "alive"
+          },
+          "note": {
+            "ja": "r1 と r2 の両方から読める",
+            "en": "Both r1 and r2 can read s"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "borrow-two-mut-refs",
+    "category": "borrow",
+    "difficulty": "beginner",
+    "kind": "compile",
+    "code": "fn main() {\n    let mut s = String::from(\"hello\");\n    let r1 = &mut s;\n    let r2 = &mut s;\n    println!(\"{r1} {r2}\");\n}",
+    "compiles": false,
+    "errorCode": "E0499",
+    "explanation": {
+      "ja": "`&mut s` は可変借用で、同じ変数に対して同時に1つしか作れない。`r1` が生きている間に `r2 = &mut s` を作ると、2つ目の可変借用として E0499 になる。",
+      "en": "`&mut s` is a mutable borrow, and only one mutable borrow of a value may exist at a time. Creating `r2 = &mut s` while `r1` is still alive produces E0499."
+    },
+    "why": {
+      "ja": "可変借用は値の書き換えを許すため、重なると別名経由の変更が競合する。`r1` の利用が終わってから次の `&mut` を作る。",
+      "en": "A mutable borrow permits mutation; overlapping aliases would let two references mutate the same value. Create the next `&mut` only after `r1` is no longer used."
+    },
+    "pitfall": {
+      "ja": "可変借用の重なりは NLL で最後の使用後に切れる。`r1` を後で使わなければエラーにならないが、`println!` で使うと重なってエラーになる。",
+      "en": "NLL ends a mutable borrow after its last use. If `r1` is never used again there is no error, but using it in `println!` makes the borrows overlap."
+    },
+    "references": [
+      {
+        "label": "The Rust Book: References and Borrowing",
+        "url": "https://doc.rust-lang.org/book/ch04-02-references-and-borrowing.html"
+      },
+      {
+        "label": "Rust Error E0499",
+        "url": "https://doc.rust-lang.org/error_codes/E0499.html"
+      }
+    ],
+    "diagnostic": {
+      "code": "E0499",
+      "message": "cannot borrow `s` as mutable more than once at a time"
+    }
+  },
+  {
+    "id": "borrow-shared-then-mut",
+    "category": "borrow",
+    "difficulty": "beginner",
+    "kind": "compile",
+    "code": "fn main() {\n    let mut s = String::from(\"hello\");\n    let r = &s;\n    let m = &mut s;\n    println!(\"{r} {m}\");\n}",
+    "compiles": false,
+    "errorCode": "E0502",
+    "explanation": {
+      "ja": "`r = &s` による共有借用が `println!` の使用まで続く。その間に `&mut s` を作ろうとすると、共有借用と可変借用が同時に存在することになり E0502 になる。",
+      "en": "The shared borrow `r = &s` lasts until its use in `println!`. Creating `&mut s` while it is still alive would make shared and mutable borrows coexist, which produces E0502."
+    },
+    "why": {
+      "ja": "共有借用と可変借用は同じ値に対して同時に存在できない。`r` を使い終えてから `&mut s` を作るか、共有借用の生存期間を短くする。",
+      "en": "Shared and mutable borrows cannot coexist on the same value. Create `&mut s` after `r` is done, or shorten the shared borrow's lifetime."
+    },
+    "pitfall": {
+      "ja": "判定は宣言した行ではなく、借用が実際に使われる範囲で行われる。`r` を後で使わなければ `&mut s` は通る。",
+      "en": "The check is based on where the borrow is actually used, not where it is declared. If `r` is not used again, `&mut s` is accepted."
+    },
+    "references": [
+      {
+        "label": "The Rust Book: References and Borrowing",
+        "url": "https://doc.rust-lang.org/book/ch04-02-references-and-borrowing.html"
+      },
+      {
+        "label": "Rust Error E0502",
+        "url": "https://doc.rust-lang.org/error_codes/E0502.html"
+      }
+    ],
+    "diagnostic": {
+      "code": "E0502",
+      "message": "cannot borrow `s` as mutable because it is also borrowed as immutable"
+    }
+  },
+  {
+    "id": "borrow-nll-last-use",
+    "category": "borrow",
+    "difficulty": "beginner",
+    "kind": "compile",
+    "code": "fn main() {\n    let mut s = String::from(\"hello\");\n    let r = &s;\n    println!(\"{r}\");\n    let m = &mut s;\n    m.push_str(\" world\");\n    println!(\"{m}\");\n}",
+    "compiles": true,
+    "errorCode": null,
+    "explanation": {
+      "ja": "`r = &s` の借用は `println!(\"{r}\")` の後で終わる（NLL）。その後に `&mut s` を作っても、`r` を再び使わなければエラーにならない。",
+      "en": "The borrow `r = &s` ends after `println!(\"{r}\")` thanks to NLL. Creating `&mut s` afterward is fine as long as `r` is not used again."
+    },
+    "why": {
+      "ja": "Rust の借用チェッカーは、レキシカルスコープではなく実際の最後の使用を基準に借用の寿命を決める。",
+      "en": "Rust's borrow checker determines a borrow's lifetime from its last actual use, not from the end of its lexical scope."
+    },
+    "pitfall": {
+      "ja": "NLL は借用を「スコープの終わり」ではなく「最後に使った行」で終わらせる。借用した参照を後で使うと、その行まで借用が続く。",
+      "en": "NLL ends a borrow at its last use rather than the end of the scope. If the reference is used later, the borrow continues until that line."
+    },
+    "references": [
+      {
+        "label": "The Rust Book: References and Borrowing",
+        "url": "https://doc.rust-lang.org/book/ch04-02-references-and-borrowing.html"
+      },
+      {
+        "label": "The Edition Guide: Non-lexical lifetimes",
+        "url": "https://doc.rust-lang.org/edition-guide/rust-2018/ownership-and-lifetimes/non-lexical-lifetimes.html"
+      }
+    ],
+    "diagram": {
+      "title": {
+        "ja": "NLL で借用が最後に使われた行で終わる",
+        "en": "NLL ends a borrow at its last use"
+      },
+      "steps": [
+        {
+          "line": 3,
+          "states": {
+            "s": "borrowed",
+            "r": "alive"
+          },
+          "note": {
+            "ja": "r が s を共有借用する",
+            "en": "r borrows s as shared"
+          }
+        },
+        {
+          "line": 4,
+          "states": {
+            "s": "alive",
+            "r": "alive"
+          },
+          "note": {
+            "ja": "r の最後の使用が終わり、ここで借用が終了する",
+            "en": "r's last use finishes; the borrow ends here"
+          }
+        },
+        {
+          "line": 5,
+          "states": {
+            "s": "borrowed_mut",
+            "m": "alive"
+          },
+          "note": {
+            "ja": "r はもう使わないので &mut s を作れる",
+            "en": "r is no longer used, so &mut s is allowed"
+          }
+        },
+        {
+          "line": 7,
+          "states": {
+            "s": "borrowed_mut",
+            "m": "alive"
+          },
+          "note": {
+            "ja": "m を通して s を読み書きする",
+            "en": "Read and write s through m"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "borrow-mut-binding-missing",
+    "category": "borrow",
+    "difficulty": "beginner",
+    "kind": "compile",
+    "code": "fn main() {\n    let s = String::from(\"hello\");\n    let r = &mut s;\n    r.push('!');\n    println!(\"{r}\");\n}",
+    "compiles": false,
+    "errorCode": "E0596",
+    "explanation": {
+      "ja": "`let s` は不変束縛なので、`&mut s` で可変借用を作れない。`s` を書き換える可能性のある可変借用には E0596 が出る。",
+      "en": "`let s` is an immutable binding, so it cannot be borrowed mutably with `&mut s`. Attempting a mutable borrow of it produces E0596."
+    },
+    "why": {
+      "ja": "`let mut s = ...` と宣言し、変数自体を変更可能にする必要がある。",
+      "en": "Declare the binding as mutable with `let mut s = ...`."
+    },
+    "pitfall": {
+      "ja": "`&mut s` と書いても、`s` が `mut` でなければ可変借用はできない。参照の型だけでなく束縛の `mut` も必要。",
+      "en": "Writing `&mut s` is not enough; the binding itself must be declared with `mut`."
+    },
+    "references": [
+      {
+        "label": "The Rust Book: References and Borrowing",
+        "url": "https://doc.rust-lang.org/book/ch04-02-references-and-borrowing.html"
+      },
+      {
+        "label": "Rust Error E0596",
+        "url": "https://doc.rust-lang.org/error_codes/E0596.html"
+      }
+    ],
+    "diagnostic": {
+      "code": "E0596",
+      "message": "cannot borrow `s` as mutable, as it is not declared as mutable"
+    }
+  },
+  {
+    "id": "borrow-iterator-mut-hold",
+    "category": "borrow",
+    "difficulty": "intermediate",
+    "kind": "compile",
+    "code": "fn main() {\n    let mut v = vec![1, 2, 3];\n    let iter = v.iter_mut();\n    v.push(4);\n    for x in iter {\n        *x += 1;\n    }\n}",
+    "compiles": false,
+    "errorCode": "E0499",
+    "explanation": {
+      "ja": "`v.iter_mut()` は `v` を可変借用したイテレータを返し、その借用はイテレータが使われるまで続く。保持したまま `v.push(4)` で別の可変借用を要求すると E0499 になる。",
+      "en": "`v.iter_mut()` returns an iterator holding a mutable borrow of `v`, and that borrow lasts until the iterator is used. Calling `v.push(4)` while it is held requests another mutable borrow, producing E0499."
+    },
+    "why": {
+      "ja": "イテレータを先に作って保持したまま `v` を変更しようとしている。イテレータを消費し終えてから `push` するか、ループの中でコレクションを同時に借用しない。",
+      "en": "The iterator is created and kept alive before `v` is modified. Consume the iterator before calling `push`, or avoid borrowing the collection inside the loop."
+    },
+    "pitfall": {
+      "ja": "イテレータは一時的な値ではなく、変数に保持される間ずっとコレクションの借用を保持する。`iter` を先に作っておき、後で `v` を操作すると NLL でもエラーになる。",
+      "en": "An iterator is not merely temporary: while stored in a variable, it keeps the collection borrowed. Creating `iter` first and touching `v` later is an error even with NLL."
+    },
+    "references": [
+      {
+        "label": "Vec::iter_mut",
+        "url": "https://doc.rust-lang.org/std/vec/struct.Vec.html#method.iter_mut"
+      },
+      {
+        "label": "Rust Error E0499",
+        "url": "https://doc.rust-lang.org/error_codes/E0499.html"
+      }
+    ],
+    "diagram": {
+      "title": {
+        "ja": "保持したイテレータが可変借用を握り続ける",
+        "en": "A held iterator keeps the mutable borrow"
+      },
+      "steps": [
+        {
+          "line": 3,
+          "states": {
+            "v": "borrowed_mut",
+            "iter": "alive"
+          },
+          "note": {
+            "ja": "iter が v の可変借用を保持する",
+            "en": "iter holds a mutable borrow of v"
+          }
+        },
+        {
+          "line": 4,
+          "states": {
+            "v": "borrowed_mut",
+            "iter": "alive"
+          },
+          "note": {
+            "ja": "push は2つ目の可変借用を要求するため E0499",
+            "en": "push requests a second mutable borrow, so E0499"
+          }
+        }
+      ]
+    },
+    "diagnostic": {
+      "code": "E0499",
+      "message": "cannot borrow `v` as mutable more than once at a time"
+    }
+  },
+  {
+    "id": "borrow-move-out-ref",
+    "category": "borrow",
+    "difficulty": "intermediate",
+    "kind": "compile",
+    "code": "struct User {\n    name: String,\n}\n\nfn name_of(user: &User) -> String {\n    user.name\n}\n\nfn main() {\n    let user = User { name: String::from(\"Alice\") };\n    println!(\"{}\", name_of(&user));\n}",
+    "compiles": false,
+    "errorCode": "E0507",
+    "explanation": {
+      "ja": "`name_of` は `&User` を受け取るため、`user.name` は借用先の中身。`String` をそのまま返そうとすると参照の背後からムーブすることになり E0507 になる。",
+      "en": "`name_of` takes `&User`, so `user.name` is inside borrowed data. Returning the `String` as-is attempts to move out of the shared reference, producing E0507."
+    },
+    "why": {
+      "ja": "共有借用からは所有権を取り出せない。所有権が要るなら `user.name.clone()` で複製するか、`&str` を返す。",
+      "en": "Ownership cannot be taken out of a shared borrow. If you need an owned value use `user.name.clone()`, or return a borrowed `&str`."
+    },
+    "pitfall": {
+      "ja": "`&T` からフィールドへアクセスしても非 `Copy` の値はムーブできない。`Copy` なフィールドならコピーできる。",
+      "en": "Accessing a field through `&T` does not allow moving a non-`Copy` value, though a `Copy` field can be copied."
+    },
+    "references": [
+      {
+        "label": "Rust Error E0507",
+        "url": "https://doc.rust-lang.org/error_codes/E0507.html"
+      },
+      {
+        "label": "The Rust Book: References and Borrowing",
+        "url": "https://doc.rust-lang.org/book/ch04-02-references-and-borrowing.html"
+      }
+    ],
+    "diagnostic": {
+      "code": "E0507",
+      "message": "cannot move out of `user.name` which is behind a shared reference"
+    }
+  },
+  {
+    "id": "borrow-fix-preserve-first",
+    "category": "borrow",
+    "difficulty": "intermediate",
+    "kind": "fix-choice",
+    "code": "fn main() {\n    let mut v = vec![1, 2, 3];\n    let first = &v[0];\n    v.push(4);\n    println!(\"{first}\");\n}",
+    "compiles": false,
+    "errorCode": "E0502",
+    "choices": [
+      {
+        "id": "copy-first",
+        "label": {
+          "ja": "`let first = v[0];` で値をコピーして受け取る",
+          "en": "Copy the value with `let first = v[0];`"
+        },
+        "code": "fn main() {\n    let mut v = vec![1, 2, 3];\n    let first = v[0];\n    v.push(4);\n    println!(\"{first}\");\n}"
+      },
+      {
+        "id": "keep-option-ref",
+        "label": {
+          "ja": "`v.get(0)` の `Option<&i32>` を保持したまま `push` する",
+          "en": "Keep the `Option<&i32>` from `v.get(0)` while calling `push`"
+        },
+        "code": "fn main() {\n    let mut v = vec![1, 2, 3];\n    let first = v.get(0);\n    v.push(4);\n    println!(\"{first:?}\");\n}"
+      },
+      {
+        "id": "move-vec-after",
+        "label": {
+          "ja": "`v` を新しい変数へムーブしてから `push` する",
+          "en": "Move `v` into a new variable before calling `push`"
+        },
+        "code": "fn main() {\n    let mut v = vec![1, 2, 3];\n    let first = &v[0];\n    let mut w = v;\n    w.push(4);\n    println!(\"{first}\");\n}"
+      }
+    ],
+    "answer": "copy-first",
+    "explanation": {
+      "ja": "`let first = &v[0];` が `v` の共有借用を作り、`println!(\"{first}\")` で使われるまで続く。その間の `v.push(4)` は可変借用なので E0502 になる。",
+      "en": "`let first = &v[0];` creates a shared borrow of `v` that lasts until its use in `println!(\"{first}\")`. The `v.push(4)` in between needs a mutable borrow, producing E0502."
+    },
+    "why": {
+      "ja": "`i32` は `Copy` なので、`let first = v[0];` と値だけコピーすれば借用を残さない。",
+      "en": "`i32` is `Copy`, so binding the value with `let first = v[0];` leaves no borrow behind."
+    },
+    "pitfall": {
+      "ja": "`first` を `println!` で使う位置を `push` より前に動かすのでも直る。借用が最後に使われる位置に依存する。",
+      "en": "Moving the `println!` that uses `first` before `push` also fixes it; the fix depends on where the borrow is last used."
+    },
+    "references": [
+      {
+        "label": "The Rust Book: References and Borrowing",
+        "url": "https://doc.rust-lang.org/book/ch04-02-references-and-borrowing.html"
+      },
+      {
+        "label": "Rust Error E0502",
+        "url": "https://doc.rust-lang.org/error_codes/E0502.html"
+      }
+    ],
+    "diagnostic": {
+      "code": "E0502",
+      "message": "cannot borrow `v` as mutable because it is also borrowed as immutable"
+    }
+  },
+  {
+    "id": "borrow-output-mut-ref",
+    "category": "borrow",
+    "difficulty": "intermediate",
+    "kind": "output",
+    "code": "fn main() {\n    let mut x = 10;\n    {\n        let r = &mut x;\n        *r += 5;\n    }\n    println!(\"{x}\");\n}",
+    "compiles": true,
+    "errorCode": null,
+    "expectedOutput": "15\n",
+    "choices": [
+      {
+        "id": "out-15",
+        "label": {
+          "ja": "15",
+          "en": "15"
+        }
+      },
+      {
+        "id": "out-10",
+        "label": {
+          "ja": "10",
+          "en": "10"
+        }
+      },
+      {
+        "id": "out-nothing",
+        "label": {
+          "ja": "何も出力されない",
+          "en": "Nothing is printed"
+        }
+      }
+    ],
+    "answer": "out-15",
+    "explanation": {
+      "ja": "`r = &mut x` で `x` を可変借用し、`*r += 5` で `x` を 15 にしている。ブロックを抜けると借用は終わり、`println!(\"{x}\")` が 15 を出力する。",
+      "en": "`r = &mut x` mutably borrows `x`, and `*r += 5` changes `x` to 15. When the block ends the borrow ends, and `println!(\"{x}\")` prints 15."
+    },
+    "why": {
+      "ja": "可変参照をデリファレンスして代入すると元の `x` が更新される。出力は `15` の後に改行が付く。",
+      "en": "Assigning through a dereferenced mutable reference updates the original `x`. The output is `15` followed by a newline."
+    },
+    "pitfall": {
+      "ja": "`*r += 5` は `r` の指す先（`x`）の値を変える。参照自体を付け替えるわけではない。",
+      "en": "`*r += 5` changes the value `r` points to (`x`); it does not reassign the reference itself."
+    },
+    "references": [
+      {
+        "label": "The Rust Book: References and Borrowing",
+        "url": "https://doc.rust-lang.org/book/ch04-02-references-and-borrowing.html"
+      },
+      {
+        "label": "Rust by Example: Mutability",
+        "url": "https://doc.rust-lang.org/rust-by-example/scope/borrow/mut.html"
+      }
+    ],
+    "diagram": {
+      "title": {
+        "ja": "可変借用で x が 15 になる",
+        "en": "Mutable borrow updates x to 15"
+      },
+      "steps": [
+        {
+          "line": 2,
+          "states": {
+            "x": "alive"
+          },
+          "note": {
+            "ja": "x を 10 で初期化する",
+            "en": "Initialize x to 10"
+          }
+        },
+        {
+          "line": 4,
+          "states": {
+            "x": "borrowed_mut",
+            "r": "alive"
+          },
+          "note": {
+            "ja": "r が x を可変借用する",
+            "en": "r borrows x mutably"
+          }
+        },
+        {
+          "line": 5,
+          "states": {
+            "x": "borrowed_mut",
+            "r": "alive"
+          },
+          "note": {
+            "ja": "*r += 5 で x が 15 になる",
+            "en": "*r += 5 changes x to 15"
+          }
+        },
+        {
+          "line": 6,
+          "states": {
+            "x": "alive",
+            "r": "dropped"
+          },
+          "note": {
+            "ja": "ブロックの終わりで r が破棄され、借用が終わる",
+            "en": "At the end of the block r is dropped and the borrow ends"
+          }
+        },
+        {
+          "line": 7,
+          "states": {
+            "x": "alive"
+          },
+          "note": {
+            "ja": "x の値 15 を出力する",
+            "en": "Print x, which is 15"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "borrow-return-local",
+    "category": "borrow",
+    "difficulty": "intermediate",
+    "kind": "compile",
+    "code": "fn make() -> &'static i32 {\n    let x = 42;\n    &x\n}\n\nfn main() {\n    let r = make();\n    println!(\"{r}\");\n}",
+    "compiles": false,
+    "errorCode": "E0515",
+    "explanation": {
+      "ja": "`make` の `x` は関数を返るときに破棄されるローカル変数。`&x` を `'static` 参照として返せないので E0515 になる。",
+      "en": "`make`'s `x` is a local variable dropped when the function returns. Returning `&x` as a `'static` reference is impossible, producing E0515."
+    },
+    "why": {
+      "ja": "参照先のデータが参照より長生きする必要がある。ローカル変数への参照は関数の外へ返せない。",
+      "en": "The referenced data must outlive the reference. A reference to a local variable cannot be returned from the function."
+    },
+    "pitfall": {
+      "ja": "`&'static i32` は静的領域の参照。ローカル変数からは作れない。値を返すか、呼び出し側が所有するデータを借用する。",
+      "en": "`&'static i32` points into static storage and cannot be made from a local. Return the value, or borrow data owned by the caller."
+    },
+    "references": [
+      {
+        "label": "Rust Error E0515",
+        "url": "https://doc.rust-lang.org/error_codes/E0515.html"
+      },
+      {
+        "label": "The Rust Book: Validating References with Lifetimes",
+        "url": "https://doc.rust-lang.org/book/ch10-03-lifetime-syntax.html"
+      }
+    ],
+    "diagnostic": {
+      "code": "E0515",
+      "message": "cannot return reference to local variable `x`"
+    }
+  },
+  {
+    "id": "borrow-does-not-live-long-enough",
+    "category": "borrow",
+    "difficulty": "advanced",
+    "kind": "compile",
+    "code": "fn main() {\n    let r;\n    {\n        let x = 5;\n        r = &x;\n    }\n    println!(\"{r}\");\n}",
+    "compiles": false,
+    "errorCode": "E0597",
+    "explanation": {
+      "ja": "`x` は内側のブロックの終わりで破棄されるが、`r = &x` の参照は外側の `println!` まで使われる。`x` の寿命が足りず E0597 になる。",
+      "en": "`x` is dropped at the end of the inner block, but the reference from `r = &x` is used later in the outer `println!`. `x` does not live long enough, producing E0597."
+    },
+    "why": {
+      "ja": "参照は参照先より短命でなければならない。`x` を外側のスコープで宣言するか、`r` を内側のスコープで使う。",
+      "en": "A reference must not outlive its referent. Declare `x` in the outer scope, or use `r` inside the inner scope."
+    },
+    "pitfall": {
+      "ja": "`let r;` と先に宣言して後から代入する形では、代入した参照が後続の使用まで必要になる。変数のスコープと参照の寿命を混同しない。",
+      "en": "When `let r;` is declared first and assigned later, the assigned reference must remain valid until its later use. Do not confuse a variable's scope with the reference's lifetime."
+    },
+    "references": [
+      {
+        "label": "Rust Error E0597",
+        "url": "https://doc.rust-lang.org/error_codes/E0597.html"
+      },
+      {
+        "label": "The Rust Book: Validating References with Lifetimes",
+        "url": "https://doc.rust-lang.org/book/ch10-03-lifetime-syntax.html"
+      }
+    ],
+    "diagnostic": {
+      "code": "E0597",
+      "message": "`x` does not live long enough"
+    }
+  },
+  {
+    "id": "borrow-temp-dropped",
+    "category": "borrow",
+    "difficulty": "advanced",
+    "kind": "compile",
+    "code": "fn main() {\n    let r = format!(\"hello {}\", 1).as_str();\n    println!(\"{r}\");\n}",
+    "compiles": false,
+    "errorCode": "E0716",
+    "explanation": {
+      "ja": "`format!(...)` が返す `String` は一時値で、その文の終わりに破棄される。`.as_str()` が返す参照はその一時値より長生きできないので E0716 になる。",
+      "en": "The `String` returned by `format!(...)` is a temporary dropped at the end of the statement. The reference from `.as_str()` cannot outlive that temporary, producing E0716."
+    },
+    "why": {
+      "ja": "一時値を `let` で束縛してから参照を取る。例: `let text = format!(\"hello {}\", 1); let r = text.as_str();`",
+      "en": "Bind the temporary with `let` before taking a reference. Example: `let text = format!(\"hello {}\", 1); let r = text.as_str();`"
+    },
+    "pitfall": {
+      "ja": "`String` を一時値のままにして参照を変数に保存すると、保存した参照が借用先より長生きしてしまう。文字列そのものを所有する変数に束縛する。",
+      "en": "Storing a reference to a temporary `String` makes the reference outlive its owner. Bind the owned string to a variable."
+    },
+    "references": [
+      {
+        "label": "Rust Error E0716",
+        "url": "https://doc.rust-lang.org/error_codes/E0716.html"
+      },
+      {
+        "label": "The Rust Book: Validating References with Lifetimes",
+        "url": "https://doc.rust-lang.org/book/ch10-03-lifetime-syntax.html"
+      }
+    ],
+    "diagnostic": {
+      "code": "E0716",
+      "message": "temporary value dropped while borrowed"
+    }
+  },
+  {
+    "id": "borrow-move-while-borrowed",
+    "category": "borrow",
+    "difficulty": "advanced",
+    "kind": "compile",
+    "code": "fn consume(_s: String) {}\n\nfn main() {\n    let s = String::from(\"hello\");\n    let r = &s;\n    consume(s);\n    println!(\"{r}\");\n}",
+    "compiles": false,
+    "errorCode": "E0505",
+    "explanation": {
+      "ja": "`r = &s` の共有借用が後ろの `println!(\"{r}\")` まで続く。その間に `s` を `consume` へムーブする `consume(s)` は、借用中のムーブとして E0505 になる。",
+      "en": "The shared borrow `r = &s` lasts until its use in `println!(\"{r}\")`. Moving `s` into `consume(s)` during that period is a move while borrowed, producing E0505."
+    },
+    "why": {
+      "ja": "ムーブすると `s` は無効になり、`r` の参照先も失われる。`r` を使い終えてから `s` をムーブするか、`s.clone()` を渡す。",
+      "en": "Moving makes `s` invalid and leaves `r` without a valid referent. Move `s` after `r` is done, or pass `s.clone()`."
+    },
+    "pitfall": {
+      "ja": "可変借用だけでなく共有借用中もムーブは禁止される。参照を使わなくなる行を過ぎれば NLL でムーブできる。",
+      "en": "Moves are forbidden during a shared borrow as well as a mutable one. Once the reference is no longer used, NLL permits the move."
+    },
+    "references": [
+      {
+        "label": "Rust Error E0505",
+        "url": "https://doc.rust-lang.org/error_codes/E0505.html"
+      },
+      {
+        "label": "The Rust Book: References and Borrowing",
+        "url": "https://doc.rust-lang.org/book/ch04-02-references-and-borrowing.html"
+      }
+    ],
+    "diagram": {
+      "title": {
+        "ja": "借用中のムーブは拒否される",
+        "en": "Moving while borrowed is rejected"
+      },
+      "steps": [
+        {
+          "line": 4,
+          "states": {
+            "s": "alive"
+          },
+          "note": {
+            "ja": "s が文字列を所有する",
+            "en": "s owns the string"
+          }
+        },
+        {
+          "line": 5,
+          "states": {
+            "s": "borrowed",
+            "r": "alive"
+          },
+          "note": {
+            "ja": "r が s を共有借用する",
+            "en": "r borrows s as shared"
+          }
+        },
+        {
+          "line": 6,
+          "states": {
+            "s": "moved",
+            "r": "alive"
+          },
+          "note": {
+            "ja": "r が借用中のため s をムーブできない（E0505）",
+            "en": "s cannot be moved while r borrows it (E0505)"
+          }
+        },
+        {
+          "line": 7,
+          "states": {
+            "s": "moved",
+            "r": "alive"
+          },
+          "note": {
+            "ja": "r を後で使うため、借用はまだ有効なまま",
+            "en": "r is used later, so the borrow is still active"
+          }
+        }
+      ]
+    },
+    "diagnostic": {
+      "code": "E0505",
+      "message": "cannot move out of `s` because it is borrowed"
+    }
+  },
+  {
+    "id": "borrow-error-cause-iter-len",
+    "category": "borrow",
+    "difficulty": "advanced",
+    "kind": "error-cause",
+    "code": "fn main() {\n    let mut v = vec![1, 2, 3];\n    for x in v.iter_mut() {\n        *x += v.len() as i32;\n    }\n    println!(\"{v:?}\");\n}",
+    "compiles": false,
+    "errorCode": "E0502",
+    "choices": [
+      {
+        "id": "iter-holds-mut-borrow",
+        "label": {
+          "ja": "`v.iter_mut()` の可変借用がループ全体で保持され、`v.len()` の共有借用と衝突する",
+          "en": "The mutable borrow from `v.iter_mut()` lasts through the loop and conflicts with the shared borrow in `v.len()`"
+        }
+      },
+      {
+        "id": "len-mutates-v",
+        "label": {
+          "ja": "`v.len()` が `v` を書き換える",
+          "en": "`v.len()` mutates `v`"
+        }
+      },
+      {
+        "id": "for-moves-v",
+        "label": {
+          "ja": "`for` ループが `v` をムーブして消費する",
+          "en": "The `for` loop moves and consumes `v`"
+        }
+      }
+    ],
+    "answer": "iter-holds-mut-borrow",
+    "explanation": {
+      "ja": "`v.iter_mut()` はループが続く間 `v` を可変借用したままにする。ループ本体の `v.len()` は `v` の共有借用なので、同時に両方持てず E0502 になる。",
+      "en": "`v.iter_mut()` keeps `v` mutably borrowed for the duration of the loop. `v.len()` in the loop body is a shared borrow of `v`, so both cannot exist at once: E0502."
+    },
+    "why": {
+      "ja": "`for` ループはイテレータを作った時点から、イテレータが使い終わるまで借用を保持する。長さを事前に変数へ取り出すか、ループ内で `v` を直接読まない。",
+      "en": "A `for` loop holds the iterator's borrow from creation until the iterator is exhausted. Save the length in a variable beforehand, or avoid reading `v` inside the loop."
+    },
+    "pitfall": {
+      "ja": "`iter_mut()` は所有権を取る `into_iter()` とは違う。`v` はムーブされないが、ループ中は可変借用されているため `v.len()` すら呼べない。",
+      "en": "`iter_mut()` differs from the owning `into_iter()`: `v` is not moved, but it is mutably borrowed during the loop, so even `v.len()` cannot be called."
+    },
+    "references": [
+      {
+        "label": "Rust Error E0502",
+        "url": "https://doc.rust-lang.org/error_codes/E0502.html"
+      },
+      {
+        "label": "Vec::iter_mut",
+        "url": "https://doc.rust-lang.org/std/vec/struct.Vec.html#method.iter_mut"
+      }
+    ],
+    "diagnostic": {
+      "code": "E0502",
+      "message": "cannot borrow `v` as immutable because it is also borrowed as mutable"
+    }
+  },
+  {
+    "id": "borrow-error-cause-assign-borrowed",
+    "category": "borrow",
+    "difficulty": "advanced",
+    "kind": "error-cause",
+    "code": "fn main() {\n    let mut s = String::from(\"hello\");\n    let r = &s;\n    s = String::from(\"world\");\n    println!(\"{r}\");\n}",
+    "compiles": false,
+    "errorCode": "E0506",
+    "choices": [
+      {
+        "id": "borrow-still-active",
+        "label": {
+          "ja": "`r` が `s` の共有借用を保持している間に、`s` へ新しい値を代入しようとしている",
+          "en": "`r` still holds a shared borrow of `s` when a new value is assigned to `s`"
+        }
+      },
+      {
+        "id": "string-not-assignable",
+        "label": {
+          "ja": "`String` 型は変数に代入できない",
+          "en": "A `String` value cannot be assigned to a variable"
+        }
+      },
+      {
+        "id": "need-static",
+        "label": {
+          "ja": "`s` を `'static` にする必要がある",
+          "en": "`s` needs to be `'static`"
+        }
+      }
+    ],
+    "answer": "borrow-still-active",
+    "explanation": {
+      "ja": "`let r = &s;` の共有借用は後ろの `println!(\"{r}\")` まで続く。借用が生きている間に `s = String::from(\"world\");` で代入すると E0506 になる。",
+      "en": "The shared borrow from `let r = &s;` lasts until the later `println!(\"{r}\")`. Assigning `s = String::from(\"world\");` while that borrow is alive produces E0506."
+    },
+    "why": {
+      "ja": "代入は `s` の値を書き換えるので、共有借用が指している内容と整合しなくなる。`r` を使い終えてから代入するか、先に代入する。",
+      "en": "Assignment changes the value in `s`, making it inconsistent with what the shared borrow points to. Assign after `r` is done, or assign before borrowing."
+    },
+    "pitfall": {
+      "ja": "E0506 は代入のエラーで、ムーブの E0505 とは区別される。`s` が `mut` でも、借用中は変更できない。",
+      "en": "E0506 is an assignment error, distinct from the move error E0505. Even a `mut` variable cannot be changed while borrowed."
+    },
+    "references": [
+      {
+        "label": "Rust Error E0506",
+        "url": "https://doc.rust-lang.org/error_codes/E0506.html"
+      },
+      {
+        "label": "The Rust Book: References and Borrowing",
+        "url": "https://doc.rust-lang.org/book/ch04-02-references-and-borrowing.html"
+      }
+    ],
+    "diagnostic": {
+      "code": "E0506",
+      "message": "cannot assign to `s` because it is borrowed"
+    }
+  }
+]

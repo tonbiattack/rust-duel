@@ -1,0 +1,719 @@
+[
+  {
+    "id": "ownership-move-string",
+    "category": "ownership",
+    "difficulty": "beginner",
+    "kind": "compile",
+    "code": "fn main() {\n    let s = String::from(\"hello\");\n    let t = s;\n    println!(\"{s}\");\n}",
+    "compiles": false,
+    "errorCode": "E0382",
+    "explanation": {
+      "ja": "`String` はヒープ上のデータの所有権を持つため、`let t = s;` はコピーではなく**ムーブ**になる。ムーブ後、`s` は無効になり、`println!` で使うとコンパイルエラーになる。",
+      "en": "`String` owns heap data, so `let t = s;` moves ownership instead of copying. After the move, `s` is invalid and using it in `println!` is rejected by the compiler."
+    },
+    "why": {
+      "ja": "`s` を使い続けるには `let t = s.clone();` で複製するか、`&s` のように借用する。ムーブは二重解放を防ぐための Rust の基本ルール。",
+      "en": "To keep using `s`, clone it with `let t = s.clone();` or borrow it as `&s`. Moving prevents double frees, which is a core Rust rule."
+    },
+    "pitfall": {
+      "ja": "代入は型が `Copy` でない限りムーブになる。`String`・`Vec`・`Box` などは Copy ではない。",
+      "en": "Assignment is a move unless the type is `Copy`. `String`, `Vec`, and `Box` are not `Copy`."
+    },
+    "references": [
+      {
+        "label": "The Rust Book: What is Ownership?",
+        "url": "https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html"
+      },
+      {
+        "label": "Rust Error E0382",
+        "url": "https://doc.rust-lang.org/error_codes/E0382.html"
+      }
+    ],
+    "diagram": {
+      "title": {
+        "ja": "ムーブによる所有権の移動",
+        "en": "Ownership moves on assignment"
+      },
+      "steps": [
+        {
+          "line": 2,
+          "states": {
+            "s": "alive"
+          },
+          "note": {
+            "ja": "String を生成し、s がヒープを所有する",
+            "en": "Create a String; s owns the heap data"
+          }
+        },
+        {
+          "line": 3,
+          "states": {
+            "s": "moved",
+            "t": "alive"
+          },
+          "note": {
+            "ja": "代入で所有権が s から t へムーブする",
+            "en": "Assignment moves ownership from s to t"
+          }
+        },
+        {
+          "line": 4,
+          "states": {
+            "s": "moved",
+            "t": "alive"
+          },
+          "note": {
+            "ja": "s は無効なのでコンパイルエラー",
+            "en": "s is invalid, so this is a compile error"
+          }
+        }
+      ]
+    },
+    "diagnostic": {
+      "code": "E0382",
+      "message": "borrow of moved value: `s`"
+    }
+  },
+  {
+    "id": "ownership-copy-int",
+    "category": "ownership",
+    "difficulty": "beginner",
+    "kind": "compile",
+    "code": "fn main() {\n    let x = 5;\n    let y = x;\n    println!(\"{x} {y}\");\n}",
+    "compiles": true,
+    "errorCode": null,
+    "explanation": {
+      "ja": "`i32` は `Copy` を実装しているため、`let y = x;` は値のコピーになる。コピー後も `x` は有効なまま使える。",
+      "en": "`i32` implements `Copy`, so `let y = x;` copies the value. `x` stays valid and can still be used."
+    },
+    "why": {
+      "ja": "スタックに収まる整数・浮動小数・`bool`・`char` などは `Copy` であり、ムーブではなくコピーが起きる。",
+      "en": "Stack-only values such as integers, floats, `bool`, and `char` are `Copy`, so assignment copies instead of moving."
+    },
+    "pitfall": {
+      "ja": "「代入は常にムーブ」と覚えない。`Copy` 型だけが例外で、コンパイル後も元の変数が使える。",
+      "en": "Don't assume every assignment moves; `Copy` types are copied and remain usable."
+    },
+    "references": [
+      {
+        "label": "The Rust Book: What is Ownership?",
+        "url": "https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html"
+      },
+      {
+        "label": "Copy trait",
+        "url": "https://doc.rust-lang.org/std/marker/trait.Copy.html"
+      }
+    ],
+    "diagram": {
+      "title": {
+        "ja": "Copy 型はコピーされる",
+        "en": "Copy types are copied"
+      },
+      "steps": [
+        {
+          "line": 2,
+          "states": {
+            "x": "alive"
+          },
+          "note": {
+            "ja": "x649 を生成",
+            "en": "Create 5"
+          }
+        },
+        {
+          "line": 3,
+          "states": {
+            "x": "alive",
+            "y": "alive"
+          },
+          "note": {
+            "ja": "値がコピーされ、x も有効のまま",
+            "en": "The value is copied; x remains alive"
+          }
+        },
+        {
+          "line": 4,
+          "states": {
+            "x": "alive",
+            "y": "alive"
+          },
+          "note": {
+            "ja": "両方とも読み出せる",
+            "en": "Both can be read"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "ownership-clone-string",
+    "category": "ownership",
+    "difficulty": "beginner",
+    "kind": "compile",
+    "code": "fn main() {\n    let s = String::from(\"hello\");\n    let t = s.clone();\n    println!(\"{s} {t}\");\n}",
+    "compiles": true,
+    "errorCode": null,
+    "explanation": {
+      "ja": "`clone()` はヒープの中身を複製し、新しい所有権を `t` に渡す。`s` はそのまま残るので両方使える。",
+      "en": "`clone()` duplicates the heap data and gives the new owner to `t`. `s` remains valid, so both can be used."
+    },
+    "why": {
+      "ja": "深いコピーは明示的に行う設計。Rust はコストの高い複製を暗黙にしない。",
+      "en": "Deep copies are explicit by design; Rust never copies expensive data implicitly."
+    },
+    "pitfall": {
+      "ja": "`clone()` はメモリの複製コストがかかる。読み取りだけが目的なら参照（借用）のほうが安い。",
+      "en": "`clone()` costs a heap allocation and copy. For read-only use, borrowing is cheaper."
+    },
+    "references": [
+      {
+        "label": "The Rust Book: What is Ownership?",
+        "url": "https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html"
+      },
+      {
+        "label": "Clone trait",
+        "url": "https://doc.rust-lang.org/std/clone/trait.Clone.html"
+      }
+    ]
+  },
+  {
+    "id": "ownership-move-into-function",
+    "category": "ownership",
+    "difficulty": "beginner",
+    "kind": "compile",
+    "code": "fn consume(s: String) {\n    println!(\"{s}\");\n}\n\nfn main() {\n    let s = String::from(\"hello\");\n    consume(s);\n    println!(\"{s}\");\n}",
+    "compiles": false,
+    "errorCode": "E0382",
+    "explanation": {
+      "ja": "`consume` は `s: String` を値で受け取るため、呼び出し時に所有権が関数へムーブする。呼び出し後、`main` 側の `s` は使えない。",
+      "en": "`consume` takes `s: String` by value, so ownership moves into the function at the call. Afterwards, `main`'s `s` is no longer usable."
+    },
+    "why": {
+      "ja": "関数に参照を渡す `fn consume(s: &String)` か `fn consume(s: &str)` にすれば、所有権を渡さずに済む。",
+      "en": "Pass a reference with `fn consume(s: &String)` or `fn consume(s: &str)` to avoid handing over ownership."
+    },
+    "pitfall": {
+      "ja": "「関数に渡すと壊れる」のではなく、値渡しがムーブになるだけ。Copy 型は値渡しでも使い続けられる。",
+      "en": "The issue is by-value passing being a move, not functions being destructive. `Copy` types stay usable."
+    },
+    "references": [
+      {
+        "label": "The Rust Book: References and Borrowing",
+        "url": "https://doc.rust-lang.org/book/ch04-02-references-and-borrowing.html"
+      },
+      {
+        "label": "Rust Error E0382",
+        "url": "https://doc.rust-lang.org/error_codes/E0382.html"
+      }
+    ],
+    "diagram": {
+      "title": {
+        "ja": "関数への値渡しはムーブ",
+        "en": "Passing by value moves"
+      },
+      "steps": [
+        {
+          "line": 6,
+          "states": {
+            "s": "alive"
+          },
+          "note": {
+            "ja": "main の s が文字列を所有",
+            "en": "main's s owns the string"
+          }
+        },
+        {
+          "line": 7,
+          "states": {
+            "s": "moved"
+          },
+          "note": {
+            "ja": "consume に所有権が移る（関数内の s は有効）",
+            "en": "Ownership moves into consume (its s is valid)"
+          }
+        },
+        {
+          "line": 8,
+          "states": {
+            "s": "moved"
+          },
+          "note": {
+            "ja": "main の s は使えない",
+            "en": "main's s cannot be used"
+          }
+        }
+      ]
+    },
+    "diagnostic": {
+      "code": "E0382",
+      "message": "borrow of moved value: `s`"
+    }
+  },
+  {
+    "id": "ownership-rebind-shadowing",
+    "category": "ownership",
+    "difficulty": "beginner",
+    "kind": "compile",
+    "code": "fn main() {\n    let s = String::from(\"first\");\n    let t = s;\n    let s = String::from(\"second\");\n    println!(\"{t} {s}\");\n}",
+    "compiles": true,
+    "errorCode": null,
+    "explanation": {
+      "ja": "`let s = s...;` は新しい変数 `s` を宣言し直す（シャドウイング）。`t` はムーブ後の古い値を所有しているので問題ない。",
+      "en": "`let s = ...;` declares a brand-new binding named `s` (shadowing). `t` owns the moved old value, so there is no conflict."
+    },
+    "why": {
+      "ja": "シャドウイングは元の変数を上書きではなく別の変数として導入する。古い値は `t` が持っているため、同じ名前を再利用できる。",
+      "en": "Shadowing introduces a new variable rather than overwriting the old one. Since `t` holds the old value, the name can be reused."
+    },
+    "pitfall": {
+      "ja": "シャドウイングは変数の型を変えられるが、`mut s = ...` による再代入とは別物。",
+      "en": "Shadowing can change the binding's type; it is different from reassigning with `mut s`."
+    },
+    "references": [
+      {
+        "label": "The Rust Book: What is Ownership?",
+        "url": "https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html"
+      },
+      {
+        "label": "The Rust Book: Variables and Mutability",
+        "url": "https://doc.rust-lang.org/book/ch03-01-variables-and-mutability.html"
+      }
+    ],
+    "diagram": {
+      "title": {
+        "ja": "古い値は t が所有し、s は新しく宣言する",
+        "en": "t owns the old value; s is redeclared"
+      },
+      "steps": [
+        {
+          "line": 2,
+          "states": {
+            "s": "alive"
+          },
+          "note": {
+            "ja": "最初の s を生成",
+            "en": "Create the first s"
+          }
+        },
+        {
+          "line": 3,
+          "states": {
+            "s": "moved",
+            "t": "alive"
+          },
+          "note": {
+            "ja": "所有権が t に移る",
+            "en": "Ownership moves to t"
+          }
+        },
+        {
+          "line": 4,
+          "states": {
+            "t": "alive",
+            "s": "alive"
+          },
+          "note": {
+            "ja": "新しい束縛 s を作り、新しい文字列を所有",
+            "en": "Create a new binding s owning a new string"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "ownership-array-move",
+    "category": "ownership",
+    "difficulty": "intermediate",
+    "kind": "compile",
+    "code": "fn main() {\n    let arr = [String::from(\"a\"), String::from(\"b\")];\n    let arr2 = arr;\n    println!(\"{:?}\", arr2);\n    println!(\"{}\", arr[0]);\n}",
+    "compiles": false,
+    "errorCode": "E0382",
+    "explanation": {
+      "ja": "配列 `[String; 2]` は `Copy` ではない。`arr2 = arr;` で配列全体がムーブされ、後で `arr[0]` を参照するとエラーになる。",
+      "en": "An array `[String; 2]` is not `Copy`. `arr2 = arr;` moves the whole array, so reading `arr[0]` later fails."
+    },
+    "why": {
+      "ja": "配列や `Vec` は要素ごとムーブされる。元の配列を使い続けるには `arr.clone()` で複製するか `&arr` で借用する。",
+      "en": "Arrays and `Vec` move as a whole. To keep using the original, clone it with `arr.clone()` or borrow it as `&arr`."
+    },
+    "pitfall": {
+      "ja": "`[i32; 2]` のように要素が Copy なら配列も Copy になる。要素の型で決まる。",
+      "en": "If the element type is `Copy`, as in `[i32; 2]`, the array is `Copy` too. It depends on the element type."
+    },
+    "references": [
+      {
+        "label": "The Rust Book: What is Ownership?",
+        "url": "https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html"
+      },
+      {
+        "label": "Rust Error E0382",
+        "url": "https://doc.rust-lang.org/error_codes/E0382.html"
+      }
+    ],
+    "diagnostic": {
+      "code": "E0382",
+      "message": "borrow of moved value: `arr`"
+    }
+  },
+  {
+    "id": "ownership-partial-move-field",
+    "category": "ownership",
+    "difficulty": "advanced",
+    "kind": "compile",
+    "code": "struct Person {\n    name: String,\n    age: u8,\n}\n\nfn main() {\n    let p = Person { name: String::from(\"Alice\"), age: 30 };\n    let name = p.name;\n    println!(\"{name} is {}\", p.age);\n}",
+    "compiles": true,
+    "errorCode": null,
+    "explanation": {
+      "ja": "`p.name` だけをムーブしても、`p.age` は続けて使える。`Copy` なフィールドは構造体の部分ムーブの影響を受けない。",
+      "en": "Moving only `p.name` out leaves `p.age` usable. The `Copy` field is unaffected by the partial move."
+    },
+    "why": {
+      "ja": "Rust はフィールド単位で所有権を追跡する。`p` 全体（例: `println!(\"{p:?}\")`）を使おうとすると、部分的にムーブ済みとして拒否される。",
+      "en": "Rust tracks ownership per field. Using the whole `p` (e.g. `println!(\"{p:?}\")`) would be rejected because it is partially moved."
+    },
+    "pitfall": {
+      "ja": "「構造体の一部をムーブしたら全体が使えない」わけではない。ムーブしていないフィールドは使える。",
+      "en": "Moving one field does not invalidate the whole struct; untouched fields remain usable."
+    },
+    "references": [
+      {
+        "label": "The Rust Reference: Place expressions",
+        "url": "https://doc.rust-lang.org/reference/expressions.html"
+      },
+      {
+        "label": "Rust Error E0382",
+        "url": "https://doc.rust-lang.org/error_codes/E0382.html"
+      }
+    ]
+  },
+  {
+    "id": "ownership-return-move",
+    "category": "ownership",
+    "difficulty": "beginner",
+    "kind": "compile",
+    "code": "fn make() -> String {\n    String::from(\"made\")\n}\n\nfn main() {\n    let s = make();\n    let t = s;\n    println!(\"{t}\");\n}",
+    "compiles": true,
+    "errorCode": null,
+    "explanation": {
+      "ja": "関数の戻り値は所有権ごと返る。`make()` の結果を `s` が受け取り、`t = s` でムーブしても、ムーブ後の `t` だけを使うので問題ない。",
+      "en": "Returning a value transfers ownership to the caller. `s` takes `make()`'s result, and after `t = s` moves it, only `t` is used, so this compiles."
+    },
+    "why": {
+      "ja": "戻り値の所有権は呼び出し側へ移る。ローカル変数を返す関数が毎回新しい値を作るのと同じ仕組み。",
+      "en": "The returned value's ownership moves to the caller, just like any newly created local value."
+    },
+    "pitfall": {
+      "ja": "ムーブした `s` を使わなければエラーにならない。ムーブ自体は禁止されていない。",
+      "en": "Moving `s` is not an error by itself; the error only occurs if you use `s` after the move."
+    },
+    "references": [
+      {
+        "label": "The Rust Book: What is Ownership?",
+        "url": "https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html"
+      }
+    ]
+  },
+  {
+    "id": "ownership-for-loop-move",
+    "category": "ownership",
+    "difficulty": "intermediate",
+    "kind": "compile",
+    "code": "fn main() {\n    let v = vec![String::from(\"a\"), String::from(\"b\")];\n    for s in v {\n        println!(\"{s}\");\n    }\n    println!(\"{:?}\", v);\n}",
+    "compiles": false,
+    "errorCode": "E0382",
+    "explanation": {
+      "ja": "`for s in v` は `v` を所有権ごと消費する（`IntoIterator`）。ループの後で `v` を使うとムーブ後の再利用になる。",
+      "en": "`for s in v` consumes `v` by value via `IntoIterator`. Using `v` after the loop is use-after-move."
+    },
+    "why": {
+      "ja": "コレクションの要素だけを読むなら `for s in &v` と借用する。書き換えるなら `for s in &mut v`。",
+      "en": "To read elements without consuming the collection, borrow with `for s in &v`; for mutation use `for s in &mut v`."
+    },
+    "pitfall": {
+      "ja": "`for x in collection` は暗黙のムーブ。`Vec<i32>` のように Copy なコレクションではコピーされる。",
+      "en": "`for x in collection` moves by default; collections of `Copy` types are copied instead."
+    },
+    "references": [
+      {
+        "label": "The Rust Book: Iterating over a Vec",
+        "url": "https://doc.rust-lang.org/book/ch08-01-vectors.html"
+      },
+      {
+        "label": "Rust Error E0382",
+        "url": "https://doc.rust-lang.org/error_codes/E0382.html"
+      }
+    ],
+    "diagnostic": {
+      "code": "E0382",
+      "message": "borrow of moved value: `v`"
+    }
+  },
+  {
+    "id": "ownership-copy-struct",
+    "category": "ownership",
+    "difficulty": "intermediate",
+    "kind": "compile",
+    "code": "#[derive(Copy, Clone, Debug)]\nstruct Point {\n    x: i32,\n    y: i32,\n}\n\nfn main() {\n    let p = Point { x: 1, y: 2 };\n    let q = p;\n    println!(\"{:?} {:?}\", p, q);\n}",
+    "compiles": true,
+    "errorCode": null,
+    "explanation": {
+      "ja": "`Point` はフィールドがすべて `Copy` なので `derive(Copy)` できる。`let q = p;` はコピーになり、`p` も使える。",
+      "en": "All fields of `Point` are `Copy`, so `derive(Copy)` is allowed. `let q = p;` copies the value and `p` remains usable."
+    },
+    "why": {
+      "ja": "`Copy` を実装するには全フィールドが `Copy` である必要がある。`Clone` も一緒に derive するのが一般的。",
+      "en": "A type can implement `Copy` only if all fields are `Copy`. It is conventional to derive `Clone` alongside it."
+    },
+    "pitfall": {
+      "ja": "`Copy` は Drop と両立しない。`String` などのヒープ所有型には実装できない。",
+      "en": "`Copy` cannot be combined with `Drop`; heap-owning types like `String` cannot implement it."
+    },
+    "references": [
+      {
+        "label": "The Rust Book: Derivable Traits",
+        "url": "https://doc.rust-lang.org/book/appendix-03-derivable-traits.html"
+      },
+      {
+        "label": "Copy trait",
+        "url": "https://doc.rust-lang.org/std/marker/trait.Copy.html"
+      }
+    ]
+  },
+  {
+    "id": "ownership-copy-derive-string",
+    "category": "ownership",
+    "difficulty": "advanced",
+    "kind": "error-cause",
+    "code": "#[derive(Copy, Clone)]\nstruct Label {\n    text: String,\n}\n\nfn main() {}\n",
+    "compiles": false,
+    "errorCode": "E0204",
+    "choices": [
+      {
+        "id": "heap-not-copy",
+        "label": {
+          "ja": "`String` はヒープを所有し、`Copy` を実装できない",
+          "en": "`String` owns heap memory and cannot implement `Copy`"
+        }
+      },
+      {
+        "id": "missing-debug",
+        "label": {
+          "ja": "`Debug` を derive していない",
+          "en": "`Debug` is not derived"
+        }
+      },
+      {
+        "id": "private-field",
+        "label": {
+          "ja": "フィールドが private だが不可視",
+          "en": "The private fields are not visible"
+        }
+      }
+    ],
+    "answer": "heap-not-copy",
+    "explanation": {
+      "ja": "`String` はヒープの所有権を持つため `Copy` になれない。`derive(Copy)` が通るのは全フィールドが `Copy` のときだけ。",
+      "en": "`String` owns heap memory and cannot be `Copy`. `derive(Copy)` works only when every field is `Copy`."
+    },
+    "why": {
+      "ja": "`String` には `Drop` があり、コピーによって同じヒープを二重に解放する事故を防ぐため `Copy` になれない。",
+      "en": "`String` implements `Drop`; forbidding `Copy` prevents two owners from freeing the same heap allocation."
+    },
+    "pitfall": {
+      "ja": "`Clone` は derive できるが、`Copy` はできない。コンパイルエラーは `derive(Copy)` の行を指す。",
+      "en": "`Clone` can be derived, but `Copy` cannot. The error points at the `derive(Copy)` line."
+    },
+    "fix": "#[derive(Clone)]\nstruct Label {\n    text: String,\n}\n\nfn main() {}\n",
+    "references": [
+      {
+        "label": "Rust Error E0204",
+        "url": "https://doc.rust-lang.org/error_codes/E0204.html"
+      },
+      {
+        "label": "The Rust Book: Derivable Traits",
+        "url": "https://doc.rust-lang.org/book/appendix-03-derivable-traits.html"
+      }
+    ],
+    "diagnostic": {
+      "code": "E0204",
+      "message": "the trait `Copy` cannot be implemented for this type"
+    }
+  },
+  {
+    "id": "ownership-match-move",
+    "category": "ownership",
+    "difficulty": "advanced",
+    "kind": "compile",
+    "code": "fn main() {\n    let opt = Some(String::from(\"a\"));\n    match opt {\n        Some(s) => println!(\"{s}\"),\n        None => {}\n    }\n    println!(\"{:?}\", opt);\n}",
+    "compiles": false,
+    "errorCode": "E0382",
+    "explanation": {
+      "ja": "`match opt { Some(s) => ... }` は `String` を `s` にムーブするパターン。マッチ後も `opt` を使おうとすると、ムーブ済みとして拒否される。",
+      "en": "`match opt { Some(s) => ... }` moves the `String` into `s`. Using `opt` after the match is rejected because it was moved."
+    },
+    "why": {
+      "ja": "`match &opt` あるいは `Some(ref s)` のように参照でマッチすれば、`opt` をムーブせずに中身を読める。",
+      "en": "Match by reference with `match &opt` or `Some(ref s)` to read the contents without moving `opt`."
+    },
+    "pitfall": {
+      "ja": "パターンが `Copy` でない束縛を行うと、元の値はムーブされる。参照パターン `&opt` と区別する。",
+      "en": "A non-Copy binding in a pattern moves the value. Distinguish it from reference patterns like `&opt`."
+    },
+    "references": [
+      {
+        "label": "The Rust Book: Pattern Syntax",
+        "url": "https://doc.rust-lang.org/book/ch18-03-pattern-syntax.html"
+      },
+      {
+        "label": "Rust Error E0382",
+        "url": "https://doc.rust-lang.org/error_codes/E0382.html"
+      }
+    ],
+    "diagnostic": {
+      "code": "E0382",
+      "message": "borrow of partially moved value: `opt`"
+    }
+  },
+  {
+    "id": "ownership-mut-reassign-move",
+    "category": "ownership",
+    "difficulty": "intermediate",
+    "kind": "compile",
+    "code": "fn main() {\n    let mut s = String::from(\"first\");\n    let t = s;\n    s = String::from(\"second\");\n    println!(\"{t} {s}\");\n}",
+    "compiles": true,
+    "errorCode": null,
+    "explanation": {
+      "ja": "`t = s` でムーブした後でも、`mut s` に新しい値を再代入すれば `s` は再び有効になる。",
+      "en": "After `t = s` moves the value, assigning a new value to `mut s` makes `s` valid again."
+    },
+    "why": {
+      "ja": "ムーブは変数の値を空にするが、束縛自体は残る。再代入は新しい所有権を与え直す操作。",
+      "en": "A move empties the variable's value but leaves the binding in place. Reassignment gives it fresh ownership."
+    },
+    "pitfall": {
+      "ja": "再代入しないまま `s` を使うとエラーになる。`mut` があってもムーブ後の再利用は許されない。",
+      "en": "Using `s` without reassigning still fails; `mut` does not allow use-after-move."
+    },
+    "references": [
+      {
+        "label": "The Rust Book: What is Ownership?",
+        "url": "https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html"
+      },
+      {
+        "label": "The Rust Book: Variables and Mutability",
+        "url": "https://doc.rust-lang.org/book/ch03-01-variables-and-mutability.html"
+      }
+    ]
+  },
+  {
+    "id": "ownership-for-move-error-cause",
+    "category": "ownership",
+    "difficulty": "intermediate",
+    "kind": "error-cause",
+    "code": "fn main() {\n    let v = vec![String::from(\"a\"), String::from(\"b\")];\n    for item in v {\n        println!(\"{item}\");\n    }\n    println!(\"len = {}\", v.len());\n}",
+    "compiles": false,
+    "errorCode": "E0382",
+    "choices": [
+      {
+        "id": "into-iter-moves-v",
+        "label": {
+          "ja": "`for item in v` が `v` をムーブして消費した",
+          "en": "`for item in v` moved and consumed `v`"
+        }
+      },
+      {
+        "id": "print-locked",
+        "label": {
+          "ja": "`println!` が `v` をロックしている",
+          "en": "`println!` locks `v`"
+        }
+      },
+      {
+        "id": "vec-not-sync",
+        "label": {
+          "ja": "`Vec<String>` は `Sync` ではない",
+          "en": "`Vec<String>` is not `Sync`"
+        }
+      }
+    ],
+    "answer": "into-iter-moves-v",
+    "explanation": {
+      "ja": "`for item in v` は `v.into_iter()` を呼び、コレクション本体の所有権をループへ移す。そのためループ後は `v` を参照できない。",
+      "en": "`for item in v` calls `v.into_iter()`, moving ownership of the collection into the loop. Afterward `v` cannot be used."
+    },
+    "why": {
+      "ja": "`for item in &v` なら参照をイテレートするので、ループ後も `v.len()` を読める。",
+      "en": "`for item in &v` iterates references, so `v.len()` remains readable after the loop."
+    },
+    "pitfall": {
+      "ja": "`for` の `in` の右側が所有権を取るかは、式が値か参照かで決まる。",
+      "en": "Whether the right side of `in` takes ownership depends on whether the expression is a value or a reference."
+    },
+    "references": [
+      {
+        "label": "The Rust Book: Iterating over a Vec",
+        "url": "https://doc.rust-lang.org/book/ch08-01-vectors.html"
+      },
+      {
+        "label": "Rust Error E0382",
+        "url": "https://doc.rust-lang.org/error_codes/E0382.html"
+      }
+    ],
+    "diagnostic": {
+      "code": "E0382",
+      "message": "borrow of moved value: `v`"
+    }
+  },
+  {
+    "id": "ownership-clone-output",
+    "category": "ownership",
+    "difficulty": "beginner",
+    "kind": "output",
+    "code": "fn main() {\n    let s = String::from(\"hi\");\n    let t = s.clone();\n    println!(\"{s} {t}\");\n}",
+    "compiles": true,
+    "errorCode": null,
+    "expectedOutput": "hi hi\n",
+    "choices": [
+      {
+        "id": "out-hi-hi",
+        "label": {
+          "ja": "hi hi",
+          "en": "hi hi"
+        }
+      },
+      {
+        "id": "out-hi",
+        "label": {
+          "ja": "hi",
+          "en": "hi"
+        }
+      },
+      {
+        "id": "out-nothing",
+        "label": {
+          "ja": "何も出力されない",
+          "en": "prints nothing"
+        }
+      }
+    ],
+    "answer": "out-hi-hi",
+    "explanation": {
+      "ja": "`clone()` で複製したので `s` と `t` は両方有効。`println!(\"{s} {t}\")` は `hi hi` を出力する。",
+      "en": "`clone()` leaves both `s` and `t` valid. `println!(\"{s} {t}\")` prints `hi hi`."
+    },
+    "why": {
+      "ja": "`clone()` がムーブを避け、両方の変数を残すから。",
+      "en": "Because `clone()` avoids the move and keeps both variables valid."
+    },
+    "pitfall": {
+      "ja": "`let t = s;` にすると `s` がムーブされて後で使えなくなる。",
+      "en": "With `let t = s;` instead, `s` would be moved and unusable afterward."
+    },
+    "references": [
+      {
+        "label": "The Rust Book: What is Ownership?",
+        "url": "https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html"
+      }
+    ]
+  }
+]

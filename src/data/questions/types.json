@@ -1,0 +1,436 @@
+[
+  {
+    "id": "types-int-literal-default",
+    "category": "types",
+    "difficulty": "beginner",
+    "kind": "compile",
+    "code": "fn main() {\n    let x = 5;\n    let y: i32 = x;\n    println!(\"{}\", x + y);\n}",
+    "compiles": true,
+    "errorCode": null,
+    "explanation": {
+      "ja": "`let x = 5;` の整数リテラルには型指定がないため、型が文脈から決まらなければ Rust は既定の `i32` を選ぶ。`let y: i32 = x;` も同じ型なので、`i32` のコピーとして問題なく通る。",
+      "en": "The integer literal in `let x = 5;` has no type suffix, so Rust chooses the default `i32` when context does not determine a type. `let y: i32 = x;` has the same type, so it copies the `i32` and compiles."
+    },
+    "why": {
+      "ja": "型注釈のない整数リテラルは推論用の型変数を持ち、制約がなければ最後に `i32` へフォールバックする。`y` は `i32` と明示されているので `x` と型が一致する。",
+      "en": "An integer literal without a suffix starts as an inference variable and falls back to `i32` if nothing constrains it. `y` is explicitly `i32`, so it matches the type of `x`."
+    },
+    "pitfall": {
+      "ja": "既定はあくまで `i32`。`let x = 5; let y: i64 = x;` のように別の整数型へ代入しても自動変換はされず、E0308 になる。",
+      "en": "The default is only `i32`. Assigning `x` to a different integer type, as in `let x = 5; let y: i64 = x;`, does not convert it automatically and yields E0308."
+    },
+    "references": [
+      {
+        "label": "The Rust Book: Data Types",
+        "url": "https://doc.rust-lang.org/book/ch03-02-data-types.html"
+      },
+      {
+        "label": "std: Primitive i32",
+        "url": "https://doc.rust-lang.org/std/primitive.i32.html"
+      }
+    ]
+  },
+  {
+    "id": "types-int-annotation-mismatch",
+    "category": "types",
+    "difficulty": "beginner",
+    "kind": "compile",
+    "code": "fn main() {\n    let n: i32 = 5;\n    let big: i64 = n;\n    println!(\"{big}\");\n}",
+    "compiles": false,
+    "errorCode": "E0308",
+    "explanation": {
+      "ja": "`n` は `i32`、`big` は `i64` と明示されている。Rust は整数型の間で暗黙の型変換を行わないため、`let big: i64 = n;` は型の不一致として E0308 になる。",
+      "en": "`n` is declared `i32` and `big` is declared `i64`. Rust does not implicitly convert between integer types, so `let big: i64 = n;` is a type mismatch and produces E0308."
+    },
+    "why": {
+      "ja": "型をそろえるには `let big: i64 = n as i64;` と明示的にキャストするか、`n` を最初から `i64` として宣言する。",
+      "en": "To make the types match, cast explicitly with `let big: i64 = n as i64;` or declare `n` as `i64` from the start."
+    },
+    "pitfall": {
+      "ja": "`i32` から `i64` への拡大は値が失われないが、それでも暗黙変換はない。数値型が異なる演算でも同じくキャストや型の統一が必要になる。",
+      "en": "Widening from `i32` to `i64` loses no data, but Rust still performs no implicit conversion. Arithmetic mixing numeric types also requires casts or unified types."
+    },
+    "references": [
+      {
+        "label": "Rust Error E0308",
+        "url": "https://doc.rust-lang.org/error_codes/E0308.html"
+      },
+      {
+        "label": "The Rust Book: Data Types",
+        "url": "https://doc.rust-lang.org/book/ch03-02-data-types.html"
+      }
+    ],
+    "diagnostic": {
+      "code": "E0308",
+      "message": "mismatched types"
+    }
+  },
+  {
+    "id": "types-float-to-int",
+    "category": "types",
+    "difficulty": "beginner",
+    "kind": "error-cause",
+    "code": "fn main() {\n    let x: i32 = 3.14;\n    println!(\"{x}\");\n}",
+    "compiles": false,
+    "errorCode": "E0308",
+    "choices": [
+      {
+        "id": "no-implicit-float-conversion",
+        "label": {
+          "ja": "浮動小数点リテラルは整数型へ暗黙に変換されない",
+          "en": "A floating-point literal is not implicitly converted to an integer type"
+        }
+      },
+      {
+        "id": "float-not-copy",
+        "label": {
+          "ja": "`f64` は `Copy` ではない",
+          "en": "`f64` is not `Copy`"
+        }
+      },
+      {
+        "id": "out-of-range",
+        "label": {
+          "ja": "`3.14` は `i32` の表現範囲外である",
+          "en": "`3.14` is outside the range representable by `i32`"
+        }
+      }
+    ],
+    "answer": "no-implicit-float-conversion",
+    "explanation": {
+      "ja": "`3.14` は浮動小数点リテラルで、期待される `i32` とは異なる型。数値リテラルであっても整数型と浮動小数点型の間で暗黙の変換はされず、型の不一致として E0308 になる。",
+      "en": "`3.14` is a floating-point literal, which is a different type from the expected `i32`. Numeric literals are not implicitly converted between integer and floating-point types, so this is a type mismatch, E0308."
+    },
+    "why": {
+      "ja": "整数として使うなら `3.14` ではなく `3` と書く。どうしても小数を整数へ落とすなら `let x: i32 = 3.14 as i32;` のように `as` で明示的にキャストする。",
+      "en": "Write `3` instead of `3.14` if an integer is intended. To convert a float to an integer, cast explicitly with `as`, as in `let x: i32 = 3.14 as i32;`."
+    },
+    "pitfall": {
+      "ja": "`let x: i32 = 3;` のように整数リテラルで書けば型は一致する。問題は値の大きさではなく、型の種類が異なること。",
+      "en": "Writing an integer literal such as `let x: i32 = 3;` avoids the error. The problem is the kind of type, not the magnitude of the value."
+    },
+    "references": [
+      {
+        "label": "Rust Error E0308",
+        "url": "https://doc.rust-lang.org/error_codes/E0308.html"
+      },
+      {
+        "label": "The Rust Book: Data Types",
+        "url": "https://doc.rust-lang.org/book/ch03-02-data-types.html"
+      }
+    ],
+    "diagnostic": {
+      "code": "E0308",
+      "message": "mismatched types"
+    }
+  },
+  {
+    "id": "types-none-no-annotation",
+    "category": "types",
+    "difficulty": "beginner",
+    "kind": "compile",
+    "code": "fn main() {\n    let x = None;\n    println!(\"{x:?}\");\n}",
+    "compiles": false,
+    "errorCode": "E0282",
+    "explanation": {
+      "ja": "`None` はジェネリックな `Option<T>` のバリアントで、値を持たないため `T` を推論する情報がない。`println!(\"{x:?}\")` の `Debug` 制約を満たす `Option<T>` は多数あり、`T` が一意に決まらないので E0282（type annotations needed）になる。",
+      "en": "`None` is a variant of the generic `Option<T>` and carries no value, so there is no information to infer `T`. Many `Option<T>` types satisfy the `Debug` bound from `println!(\"{x:?}\")`, so `T` is undetermined and rustc reports E0282 (type annotations needed)."
+    },
+    "why": {
+      "ja": "`let x: Option<i32> = None;` のように変数へ型注釈を付けるか、`let x = Option::<i32>::None;` のように型引数を指定する。",
+      "en": "Annotate the binding, as in `let x: Option<i32> = None;`, or specify the type argument, as in `let x = Option::<i32>::None;`."
+    },
+    "pitfall": {
+      "ja": "`{:?}` で出力しても型のヒントにはならない。`None` 自体はどの `Option<T>` にもなり得るため、具体型をどこかで示す必要がある。",
+      "en": "Printing with `{:?}` gives no hint about the type. `None` can be any `Option<T>`, so a concrete type must be supplied somewhere."
+    },
+    "references": [
+      {
+        "label": "Rust Error E0282",
+        "url": "https://doc.rust-lang.org/error_codes/E0282.html"
+      },
+      {
+        "label": "std: Enum Option",
+        "url": "https://doc.rust-lang.org/std/option/enum.Option.html"
+      }
+    ],
+    "diagnostic": {
+      "code": "E0282",
+      "message": "type annotations needed for `Option<_>`"
+    }
+  },
+  {
+    "id": "types-parse-sum-output",
+    "category": "types",
+    "difficulty": "intermediate",
+    "kind": "output",
+    "code": "fn main() {\n    let v: Vec<i32> = [\"1\", \"2\", \"3\"]\n        .into_iter()\n        .map(|s| s.parse::<i32>().unwrap())\n        .collect();\n    println!(\"{}\", v.iter().sum::<i32>());\n}",
+    "compiles": true,
+    "errorCode": null,
+    "expectedOutput": "6\n",
+    "choices": [
+      {
+        "id": "out-6",
+        "label": {
+          "ja": "6",
+          "en": "6"
+        }
+      },
+      {
+        "id": "out-123",
+        "label": {
+          "ja": "123",
+          "en": "123"
+        }
+      },
+      {
+        "id": "out-nothing",
+        "label": {
+          "ja": "何も出力されない",
+          "en": "Nothing is printed"
+        }
+      }
+    ],
+    "answer": "out-6",
+    "explanation": {
+      "ja": "文字列 `\"1\"`、`\"2\"`、`\"3\"` をそれぞれ `i32` にパースし、`Vec<i32>` として集める。`v.iter().sum::<i32>()` は `1 + 2 + 3` を計算して `6` を返し、`println!` が `6` と改行を出力する。",
+      "en": "The strings `\"1\"`, `\"2\"`, and `\"3\"` are parsed into `i32` values and collected as `Vec<i32>`. `v.iter().sum::<i32>()` sums `1 + 2 + 3` to `6`, and `println!` outputs `6` followed by a newline."
+    },
+    "why": {
+      "ja": "`sum::<i32>()` が要素を数値として加算するため、文字列の連結 `123` にはならない。`collect()` の受け先が `Vec<i32>` なので要素の型は `i32` と決まる。",
+      "en": "`sum::<i32>()` adds the elements numerically, so the result is not the string concatenation `123`. The destination type `Vec<i32>` fixes the element type to `i32`."
+    },
+    "pitfall": {
+      "ja": "`println!(\"{}\", v.iter().sum::<i32>())` は `6` の後ろに改行を付ける。`map` の中で `parse` が失敗すれば `unwrap` がパニックするが、ここでは数値として正しい文字列だけを渡している。",
+      "en": "`println!(\"{}\", v.iter().sum::<i32>())` prints `6` with a trailing newline. `unwrap` would panic if `parse` failed, but every input here is a valid numeric string."
+    },
+    "references": [
+      {
+        "label": "The Rust Book: Data Types",
+        "url": "https://doc.rust-lang.org/book/ch03-02-data-types.html"
+      },
+      {
+        "label": "std: Trait FromStr",
+        "url": "https://doc.rust-lang.org/std/str/trait.FromStr.html"
+      }
+    ]
+  },
+  {
+    "id": "types-fix-vec-new-annotation",
+    "category": "types",
+    "difficulty": "intermediate",
+    "kind": "fix-choice",
+    "code": "fn main() {\n    let v = Vec::new();\n    println!(\"{v:?}\");\n}",
+    "compiles": false,
+    "errorCode": "E0282",
+    "choices": [
+      {
+        "id": "annotate-i32",
+        "label": {
+          "ja": "`v` を `Vec<i32>` と注釈する",
+          "en": "Annotate `v` as `Vec<i32>`"
+        },
+        "code": "fn main() {\n    let v: Vec<i32> = Vec::new();\n    println!(\"{v:?}\");\n}"
+      },
+      {
+        "id": "push-without-mut",
+        "label": {
+          "ja": "`mut` を付けずに `push` で要素を追加する",
+          "en": "Push an element without marking the binding `mut`"
+        },
+        "code": "fn main() {\n    let v = Vec::new();\n    v.push(1);\n    println!(\"{v:?}\");\n}"
+      },
+      {
+        "id": "wildcard-annotation",
+        "label": {
+          "ja": "`Vec<_>` とワイルドカードだけで注釈する",
+          "en": "Annotate only with the wildcard `Vec<_>`"
+        },
+        "code": "fn main() {\n    let v: Vec<_> = Vec::new();\n    println!(\"{v:?}\");\n}"
+      }
+    ],
+    "answer": "annotate-i32",
+    "explanation": {
+      "ja": "`Vec::new()` は要素型 `T` が未確定の `Vec<T>` を返す。`println!(\"{v:?}\")` の `Debug` 制約だけでは `T` が決まらず E0282 になる。`let v: Vec<i32>` と注釈すると `T = i32` が決まり、空のベクタとして使える。",
+      "en": "`Vec::new()` returns a `Vec<T>` whose element type `T` is undetermined. The `Debug` bound from `println!(\"{v:?}\")` does not determine `T`, causing E0282. Annotating `let v: Vec<i32>` fixes `T = i32`, so the empty vector can be used."
+    },
+    "why": {
+      "ja": "`Vec::new()` の型は注釈か turbofish で指定する。`let v: Vec<i32> = Vec::new();` または `let v = Vec::<i32>::new();` と書けば、`println!(\"{:?}\", v)` が空ベクタ `[]` を出力する。",
+      "en": "Specify the type of `Vec::new()` with an annotation or turbofish. Writing `let v: Vec<i32> = Vec::new();` or `let v = Vec::<i32>::new();` makes `println!(\"{:?}\", v)` print the empty vector `[]`."
+    },
+    "pitfall": {
+      "ja": "`Vec<_>` の `_` は型を省略する記号だが、周辺から型が決まらなければ E0282 のまま。`push` するだけなら型は決まるが、`mut` がないと E0596 になる。",
+      "en": "The `_` in `Vec<_>` leaves the type to be inferred; if nothing determines it, E0282 remains. Pushing fixes the type but requires `mut`, without which E0596 occurs."
+    },
+    "references": [
+      {
+        "label": "Rust Error E0282",
+        "url": "https://doc.rust-lang.org/error_codes/E0282.html"
+      },
+      {
+        "label": "std: Struct Vec",
+        "url": "https://doc.rust-lang.org/std/vec/struct.Vec.html"
+      }
+    ],
+    "diagnostic": {
+      "code": "E0282",
+      "message": "type annotations needed for `Vec<_>`"
+    }
+  },
+  {
+    "id": "types-vec-push-infer",
+    "category": "types",
+    "difficulty": "intermediate",
+    "kind": "compile",
+    "code": "fn main() {\n    let mut v = Vec::new();\n    v.push(\"hello\");\n    println!(\"{v:?}\");\n}",
+    "compiles": true,
+    "errorCode": null,
+    "explanation": {
+      "ja": "`Vec::new()` の要素型は呼び出し時点では未確定だが、`v.push(\"hello\")` によって要素型が `&str` と推論される。型注釈がなくても、後続の使用から型が決まるのでコンパイルが通る。",
+      "en": "The element type of `Vec::new()` is undetermined at the call, but `v.push(\"hello\")` infers it as `&str`. The code compiles because a later use determines the type even without an annotation."
+    },
+    "why": {
+      "ja": "`Vec::new()` はジェネリックな `Vec<T>::new()` で、`T` は推論変数として残る。`push` が `T` に `&str` を要求するため、`v` は `Vec<&str>` になる。",
+      "en": "`Vec::new()` is the generic `Vec<T>::new()`, leaving `T` as an inference variable. `push` requires `T` to accept `&str`, so `v` becomes `Vec<&str>`."
+    },
+    "pitfall": {
+      "ja": "`let v = Vec::new();` のまま要素を追加も参照もしないと、`T` が決まらず E0282 になる。型推論は後続の使用に依存する。",
+      "en": "With `let v = Vec::new();` and no element insertion or other use, `T` stays undetermined and E0282 occurs. Type inference depends on later uses."
+    },
+    "references": [
+      {
+        "label": "Rust by Example: Type Inference",
+        "url": "https://doc.rust-lang.org/rust-by-example/types/inference.html"
+      },
+      {
+        "label": "std: Struct Vec",
+        "url": "https://doc.rust-lang.org/std/vec/struct.Vec.html"
+      }
+    ]
+  },
+  {
+    "id": "types-from-str-trait",
+    "category": "types",
+    "difficulty": "intermediate",
+    "kind": "error-cause",
+    "code": "fn main() {\n    let x: i32 = \"5\".into();\n    println!(\"{x}\");\n}",
+    "compiles": false,
+    "errorCode": "E0277",
+    "choices": [
+      {
+        "id": "from-not-implemented",
+        "label": {
+          "ja": "`&str` から `i32` への `From` 実装がないため `.into()` できない",
+          "en": "`i32` does not implement `From<&str>`, so `.into()` cannot be used"
+        }
+      },
+      {
+        "id": "int-not-copy",
+        "label": {
+          "ja": "`i32` が `Copy` でない",
+          "en": "`i32` is not `Copy`"
+        }
+      },
+      {
+        "id": "literal-lifetime",
+        "label": {
+          "ja": "文字列リテラルのライフタイムが足りない",
+          "en": "The string literal's lifetime is too short"
+        }
+      }
+    ],
+    "answer": "from-not-implemented",
+    "explanation": {
+      "ja": "`into()` は `Into` トレイトのメソッドで、`i32: From<&str>` が成り立つ必要がある。標準ライブラリは `&str` から `i32` への `From` を実装していないため、トレイト境界を満たせず E0277 になる。",
+      "en": "`into()` is the `Into` trait method and requires `i32: From<&str>`. The standard library does not implement `From<&str>` for `i32`, so the trait bound is unsatisfied and rustc reports E0277."
+    },
+    "why": {
+      "ja": "文字列から数値への変換には `From` ではなく `FromStr` が使われる。`let x: i32 = \"5\".parse().unwrap();` のように `parse` を呼ぶ。",
+      "en": "String-to-number conversion uses `FromStr` rather than `From`. Call `parse` instead: `let x: i32 = \"5\".parse().unwrap();`."
+    },
+    "pitfall": {
+      "ja": "`&str` から `String` への `From` はあるが、数値型への `From<&str>` はない。`into()` と `parse()` のどちらを使うかは変換元と変換先の組み合わせで決まる。",
+      "en": "`From<&str>` exists for `String`, but not for numeric types. Whether to use `into()` or `parse()` depends on the source and destination types."
+    },
+    "references": [
+      {
+        "label": "std: Trait Into",
+        "url": "https://doc.rust-lang.org/std/convert/trait.Into.html"
+      },
+      {
+        "label": "Rust Error E0277",
+        "url": "https://doc.rust-lang.org/error_codes/E0277.html"
+      }
+    ],
+    "diagnostic": {
+      "code": "E0277",
+      "message": "the trait bound `i32: From<&str>` is not satisfied"
+    }
+  },
+  {
+    "id": "types-parse-inference-collect",
+    "category": "types",
+    "difficulty": "advanced",
+    "kind": "compile",
+    "code": "fn main() {\n    let v: Vec<i32> = [\"1\", \"2\", \"3\"]\n        .into_iter()\n        .map(|s| s.parse().unwrap())\n        .collect();\n    println!(\"{v:?}\");\n}",
+    "compiles": true,
+    "errorCode": null,
+    "explanation": {
+      "ja": "`collect()` の受け先が `Vec<i32>` と決まっているため、イテレータの要素型は `i32` になる。その情報が `map` のクロージャの戻り値、`unwrap` の `Ok` 型、`parse()` が変換する型へと逆向きに伝わり、`s.parse()` の型パラメータも `i32` と推論される。",
+      "en": "The destination of `collect()` is known to be `Vec<i32>`, so the iterator element type is `i32`. That information flows backward through the `map` closure's return type, the `Ok` type of `unwrap`, and the type `parse()` produces, inferring the type parameter of `s.parse()` as `i32`."
+    },
+    "why": {
+      "ja": "`parse::<i32>()` の turbofish がなくても、`collect` の型注釈が全体の型を決める。エディション 2024 では配列への `into_iter()` が要素を値で渡すため、代入される型は `Vec<i32>` に合う。",
+      "en": "Without a turbofish on `parse::<i32>()`, the annotation on `collect` still determines the whole type. In edition 2024, `into_iter()` on an array yields elements by value, so collecting into `Vec<i32>` works."
+    },
+    "pitfall": {
+      "ja": "`let v = ...collect();` のように受け先の型注釈を外すと、`parse` の型も `collect` の型も決まらなくなり E0282 になる。推論は型が一意に定まる場合にだけ働く。",
+      "en": "Removing the annotation on `v`, as in `let v = ...collect();`, leaves both `parse`'s type and `collect`'s type undetermined, causing E0282. Inference works only when the type is uniquely determined."
+    },
+    "references": [
+      {
+        "label": "Rust by Example: Type Inference",
+        "url": "https://doc.rust-lang.org/rust-by-example/types/inference.html"
+      },
+      {
+        "label": "std: Trait FromStr",
+        "url": "https://doc.rust-lang.org/std/str/trait.FromStr.html"
+      }
+    ]
+  },
+  {
+    "id": "types-deref-non-copy",
+    "category": "types",
+    "difficulty": "advanced",
+    "kind": "compile",
+    "code": "fn main() {\n    let s = String::from(\"hi\");\n    let r = &s;\n    let t = *r;\n    println!(\"{t}\");\n}",
+    "compiles": false,
+    "errorCode": "E0507",
+    "explanation": {
+      "ja": "`r` は `&String` の共有参照。`*r` で参照先の `String` を取り出そうとしているが、`String` は `Copy` ではないため、共有参照の背後から所有権をムーブできない。これが E0507 になる。",
+      "en": "`r` is a shared reference of type `&String`. Dereferencing `*r` tries to take the `String` by value, but `String` is not `Copy`, so it cannot be moved out from behind a shared reference. This produces E0507."
+    },
+    "why": {
+      "ja": "所有権が欲しいなら `r.clone()` で複製するか、`let t = s.clone();` とする。借用のまま使いたいなら `r` 自体を使う。`i32` のような `Copy` 型なら `*r` で値をコピーできる。",
+      "en": "If ownership is required, clone the value with `r.clone()` or `let t = s.clone();`. If a borrow is enough, use `r` directly. For a `Copy` type such as `i32`, `*r` copies the value."
+    },
+    "pitfall": {
+      "ja": "`*r` がコピーになるかエラーになるかは、参照している型が `Copy` かどうかで決まる。`String`・`Vec`・`Box` などの所有者型は、参照越しにムーブできない。",
+      "en": "Whether `*r` copies or fails depends on whether the referenced type is `Copy`. Owning types such as `String`, `Vec`, and `Box` cannot be moved through a reference."
+    },
+    "references": [
+      {
+        "label": "Rust Error E0507",
+        "url": "https://doc.rust-lang.org/error_codes/E0507.html"
+      },
+      {
+        "label": "std: Marker Trait Copy",
+        "url": "https://doc.rust-lang.org/std/marker/trait.Copy.html"
+      }
+    ],
+    "diagnostic": {
+      "code": "E0507",
+      "message": "cannot move out of `*r` which is behind a shared reference"
+    }
+  }
+]

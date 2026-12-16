@@ -1,0 +1,235 @@
+[
+  {
+    "id": "smart-pointer-box-deref",
+    "category": "smart-pointer",
+    "difficulty": "beginner",
+    "kind": "compile",
+    "code": "fn main() {\n    let b = Box::new(5);\n    let x: i32 = *b;\n    println!(\"{x}\");\n}",
+    "compiles": true,
+    "errorCode": null,
+    "explanation": {
+      "ja": "`Box<i32>` はヒープ上の `i32` を所有する。`*b` で `Box` を外すと `i32` が取り出せる。`i32` は `Copy` なので、`*b` はムーブではなくコピーになる。",
+      "en": "`Box<i32>` owns an `i32` on the heap. `*b` strips the `Box` and produces the `i32`. Because `i32` is `Copy`, `*b` copies rather than moves."
+    },
+    "why": {
+      "ja": "`Box<T>` は参照のように `Deref`/`DerefMut` を実装し、ポインタの先の値に `*` でアクセスできる。ヒープに置くことで、再帰的な型や大きな値を安全に扱える。",
+      "en": "`Box<T>` implements `Deref`/`DerefMut` so the pointee is accessible with `*`, much like a reference. Heap allocation lets you handle recursive types and large values safely."
+    },
+    "pitfall": {
+      "ja": "`*b` がムーブになるかコピーになるかは `T` が `Copy` かどうかで決まる。`Box<String>` で `*b` すると `String` がムーブされ、`b` は使えなくなる。",
+      "en": "Whether `*b` moves or copies depends on whether `T` is `Copy`. With `Box<String>`, `*b` moves the `String` out and `b` becomes unusable."
+    },
+    "references": [
+      {
+        "label": "The Rust Book: Using Box<T> to Point to Data on the Heap",
+        "url": "https://doc.rust-lang.org/book/ch15-01-box.html"
+      },
+      {
+        "label": "Box in std::boxed",
+        "url": "https://doc.rust-lang.org/std/boxed/struct.Box.html"
+      }
+    ]
+  },
+  {
+    "id": "smart-pointer-rc-strong-count",
+    "category": "smart-pointer",
+    "difficulty": "beginner",
+    "kind": "output",
+    "code": "use std::rc::Rc;\n\nfn main() {\n    let a = Rc::new(String::from(\"hi\"));\n    let _b = Rc::clone(&a);\n    println!(\"{}\", Rc::strong_count(&a));\n}",
+    "compiles": true,
+    "errorCode": null,
+    "expectedOutput": "2\n",
+    "choices": [
+      {
+        "id": "out-2",
+        "label": {
+          "ja": "2",
+          "en": "2"
+        }
+      },
+      {
+        "id": "out-1",
+        "label": {
+          "ja": "1",
+          "en": "1"
+        }
+      },
+      {
+        "id": "out-nothing",
+        "label": {
+          "ja": "何も出力されない",
+          "en": "prints nothing"
+        }
+      }
+    ],
+    "answer": "out-2",
+    "explanation": {
+      "ja": "`Rc::clone(&a)` は `String` を複製せず、参照カウントを増やすだけの新しい `Rc` を返す。`a` と `_b` の2つの `Rc` が同じ値を指すので、`strong_count` は 2 を返す。",
+      "en": "`Rc::clone(&a)` does not duplicate the `String`; it only increments the reference count and returns a new `Rc`. Two `Rc`s, `a` and `_b`, point to the same value, so `strong_count` returns 2."
+    },
+    "why": {
+      "ja": "`Rc` は共有所有権をカウントし、最後の1つが破棄されたときに値がドロップされる。クローンはカウントを増やすだけなので、複製より安い。",
+      "en": "`Rc` counts shared ownership and drops the value when the last handle goes away. Cloning only increments the count, so it is cheaper than duplicating the value."
+    },
+    "pitfall": {
+      "ja": "`Rc::clone(&a)` と `a.clone()` は動作が同じだが、`Rc::clone` と書くと「参照カウントのクローン」であることが読み手に伝わる。",
+      "en": "`Rc::clone(&a)` and `a.clone()` behave the same, but writing `Rc::clone` makes it clear that only the reference count is cloned."
+    },
+    "references": [
+      {
+        "label": "The Rust Book: Rc<T>, the Reference Counted Smart Pointer",
+        "url": "https://doc.rust-lang.org/book/ch15-04-rc.html"
+      },
+      {
+        "label": "Rc::strong_count",
+        "url": "https://doc.rust-lang.org/std/rc/struct.Rc.html#method.strong_count"
+      }
+    ]
+  },
+  {
+    "id": "smart-pointer-refcell-counter",
+    "category": "smart-pointer",
+    "difficulty": "intermediate",
+    "kind": "output",
+    "code": "use std::cell::RefCell;\n\nfn main() {\n    let c = RefCell::new(1);\n    *c.borrow_mut() += 2;\n    println!(\"{}\", *c.borrow());\n}",
+    "compiles": true,
+    "errorCode": null,
+    "expectedOutput": "3\n",
+    "choices": [
+      {
+        "id": "out-3",
+        "label": {
+          "ja": "3",
+          "en": "3"
+        }
+      },
+      {
+        "id": "out-1",
+        "label": {
+          "ja": "1",
+          "en": "1"
+        }
+      },
+      {
+        "id": "out-panic",
+        "label": {
+          "ja": "実行時に panic する",
+          "en": "panics at runtime"
+        }
+      }
+    ],
+    "answer": "out-3",
+    "explanation": {
+      "ja": "`RefCell::borrow_mut` は `RefMut` を返し、`*` で中身の `i32` を可変参照できる。`1` に `2` を足して `3` になり、借用が終わった後で `borrow` して `3` を出力する。",
+      "en": "`RefCell::borrow_mut` returns a `RefMut`, and `*` gives mutable access to the inner `i32`. Adding `2` to `1` makes `3`, and the later `borrow` reads and prints `3`."
+    },
+    "why": {
+      "ja": "`RefCell` は実行時に借用ルールを検査する。ここでは `borrow_mut` の一時的な借用が文の終わりで終了してから `borrow` しているため、二重借用の panic は起きない。",
+      "en": "`RefCell` checks borrow rules at runtime. Here the temporary `borrow_mut` guard is dropped at the end of the statement before `borrow` runs, so no double-borrow panic occurs."
+    },
+    "pitfall": {
+      "ja": "同じスコープで `borrow_mut` のガードを保持したまま `borrow` や別の `borrow_mut` を呼ぶと、実行時に panic する。コンパイルエラーではない。",
+      "en": "Holding a `borrow_mut` guard while calling `borrow` or another `borrow_mut` in the same scope panics at runtime; it is not a compile error."
+    },
+    "references": [
+      {
+        "label": "The Rust Book: RefCell<T> and the Interior Mutability Pattern",
+        "url": "https://doc.rust-lang.org/book/ch15-05-interior-mutability.html"
+      },
+      {
+        "label": "RefCell::borrow_mut",
+        "url": "https://doc.rust-lang.org/std/cell/struct.RefCell.html#method.borrow_mut"
+      }
+    ]
+  },
+  {
+    "id": "smart-pointer-recursive-enum-box",
+    "category": "smart-pointer",
+    "difficulty": "intermediate",
+    "kind": "compile",
+    "code": "enum List {\n    Cons(i32, Box<List>),\n    Nil,\n}\n\nfn sum(list: &List) -> i32 {\n    match list {\n        List::Cons(v, next) => *v + sum(next),\n        List::Nil => 0,\n    }\n}\n\nfn main() {\n    let list = List::Cons(1, Box::new(List::Cons(2, Box::new(List::Nil))));\n    println!(\"{}\", sum(&list));\n}",
+    "compiles": true,
+    "errorCode": null,
+    "explanation": {
+      "ja": "`List::Cons` が `Box<List>` を持つことで、再帰的な型のサイズが確定する。`Box` は中身をヒープに置くので、`List` 自体のサイズはポインタ分に収まり、無限サイズにならない。",
+      "en": "`List::Cons` holds a `Box<List>`, which makes the recursive type's size finite. `Box` stores its contents on the heap, so `List` itself takes only the size of a pointer and never has infinite size."
+    },
+    "why": {
+      "ja": "再帰的な型を値で直接持つとサイズを決められない。`Box` を挟むことで間接参照にし、`sum` のように参照でたどりながら再帰できる。",
+      "en": "A type cannot contain itself directly by value because its size would be undecidable. `Box` inserts indirection, and `sum` can recurse along references."
+    },
+    "pitfall": {
+      "ja": "`List::Cons(i32, List)` のように `Box` を付けずに書くと、コンパイルエラー E0072 の「無限サイズの型」になる。",
+      "en": "Writing `List::Cons(i32, List)` without `Box` causes E0072, a recursive type of infinite size."
+    },
+    "references": [
+      {
+        "label": "The Rust Book: Enabling Recursive Types with Boxes",
+        "url": "https://doc.rust-lang.org/book/ch15-01-box.html#enabling-recursive-types-with-boxes"
+      },
+      {
+        "label": "Box in std::boxed",
+        "url": "https://doc.rust-lang.org/std/boxed/struct.Box.html"
+      }
+    ]
+  },
+  {
+    "id": "smart-pointer-rc-thread-send",
+    "category": "smart-pointer",
+    "difficulty": "advanced",
+    "kind": "error-cause",
+    "code": "use std::rc::Rc;\nuse std::thread;\n\nfn main() {\n    let data = Rc::new(5);\n    let handle = thread::spawn(move || {\n        println!(\"{}\", *data);\n    });\n    handle.join().unwrap();\n}",
+    "compiles": false,
+    "errorCode": "E0277",
+    "choices": [
+      {
+        "id": "rc-not-send",
+        "label": {
+          "ja": "`Rc<i32>` は `Send` を実装していない",
+          "en": "`Rc<i32>` does not implement `Send`"
+        }
+      },
+      {
+        "id": "move-closure-not-static",
+        "label": {
+          "ja": "`move` クロージャは `'static` になれない",
+          "en": "A `move` closure cannot be `'static`"
+        }
+      },
+      {
+        "id": "join-consumes-handle",
+        "label": {
+          "ja": "`join()` が `handle` を消費してしまう",
+          "en": "`join()` consumes `handle`"
+        }
+      }
+    ],
+    "answer": "rc-not-send",
+    "explanation": {
+      "ja": "`thread::spawn` はクロージャを別スレッドへ移すため、捕獲する値が `Send` であることを要求する。`Rc<i32>` は参照カウントを非原子的に更新するため `Send` を実装しておらず、E0277 になる。",
+      "en": "`thread::spawn` moves the closure to another thread, so captured values must be `Send`. `Rc<i32>` updates its reference count non-atomically and therefore is not `Send`, producing E0277."
+    },
+    "why": {
+      "ja": "共有所有権をスレッド間で使うなら `Arc`（atomic reference counted）を使う。`Rc::clone` はスレッド間で同時に呼ばれるとデータ競合になるため、コンパイラが `Rc` を `Send` にしない。",
+      "en": "Use `Arc` (atomically reference counted) when shared ownership crosses threads. Concurrent `Rc::clone` calls would race, so the compiler does not make `Rc` `Send`."
+    },
+    "pitfall": {
+      "ja": "`Rc` はシングルスレッド用、`Arc` はマルチスレッド用。`Arc<RefCell<T>>` も `Send` にならないので、スレッド間の可変共有には `Mutex` や `RwLock` を組み合わせる。",
+      "en": "`Rc` is for single-threaded use and `Arc` for multi-threaded use. `Arc<RefCell<T>>` is not `Send` either; pair `Arc` with `Mutex` or `RwLock` for shared mutation across threads."
+    },
+    "references": [
+      {
+        "label": "The Rust Book: Rc<T>, the Reference Counted Smart Pointer",
+        "url": "https://doc.rust-lang.org/book/ch15-04-rc.html"
+      },
+      {
+        "label": "Rust Error E0277",
+        "url": "https://doc.rust-lang.org/error_codes/E0277.html"
+      }
+    ],
+    "diagnostic": {
+      "code": "E0277",
+      "message": "`Rc<i32>` cannot be sent between threads safely"
+    }
+  }
+]
