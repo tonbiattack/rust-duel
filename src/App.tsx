@@ -42,6 +42,9 @@ import { QUESTIONS_PER_ROUND, REVIEW_MAX_QUESTIONS } from "./lib/config";
 
 type Screen = "title" | "play" | "result" | "review";
 
+/** ポータル。掲載しているWebアプリは、ここへ戻れるリンクを1つ持つ。 */
+const PORTFOLIO_URL = "https://tonbiattack.github.io/";
+
 /** 進捗全体の集計。回答済み（正解+不正解の合計）が 0 なら正答率は null。 */
 function overallStats(progress: Progress): {
   total: number;
@@ -371,6 +374,19 @@ export function App(): React.JSX.Element {
             onBack={handleBackToTitle}
           />
         ) : null}
+
+        <footer className="app-footer">
+          <a
+            className="app-footer-link"
+            href={PORTFOLIO_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={t(lang, "portfolioLinkLabel")}
+          >
+            {t(lang, "portfolioLink")}
+            <span aria-hidden="true"> ↗</span>
+          </a>
+        </footer>
 
         {helpOpen ? <HelpDialog lang={lang} onClose={() => setHelpOpen(false)} /> : null}
       </div>

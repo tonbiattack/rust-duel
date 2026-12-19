@@ -14,6 +14,11 @@ type Dict = Record<string, { ja: string; en: string }>;
 export const strings: Dict = {
   appTitle: { ja: "Rust Duel", en: "Rust Duel" },
   skipToContent: { ja: "本文へスキップ", en: "Skip to content" },
+  portfolioLink: { ja: "他のアプリを見る", en: "See other apps" },
+  portfolioLinkLabel: {
+    ja: "他のアプリを見る（新しいタブで開きます）",
+    en: "See other apps (opens in a new tab)",
+  },
   appTagline: {
     ja: "Rust のコンパイル挙動を、短時間で予測する。",
     en: "Predict what rustc does, fast.",
